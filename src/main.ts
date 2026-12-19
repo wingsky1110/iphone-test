@@ -65,14 +65,14 @@ function calculate() {
 ["investment","buy","current","sellValue","sellPrice","dividend","fee","tax","wholeLots"].forEach(id => $(id).addEventListener("input",calculate));
 $("calculate").addEventListener("click",calculate);
 $("example").addEventListener("click",()=>{
-  $("investment").value=500000; $("buy").value=38.4; $("current").value=27.4;
-  $("sellValue").value=100000; $("sellPrice").value=27.4; $("dividend").value=0;
-  $("fee").value=0.1425; $("tax").value=0; $("wholeLots").checked=true; calculate();
+  $("investment").value="500000"; $("buy").value="38.4"; $("current").value="27.4";
+  $("sellValue").value="100000"; $("sellPrice").value="27.4"; $("dividend").value="0";
+  $("fee").value="0.1425"; $("tax").value="0"; $("wholeLots").checked=true; calculate();
 });
 $("reset").addEventListener("click",()=>{
-  $("investment").value=1000000; $("buy").value=38.4; $("current").value=27.4;
-  $("sellValue").value=100000; $("sellPrice").value=27.4; $("dividend").value=0;
-  $("fee").value=0.1425; $("tax").value=0; $("wholeLots").checked=true; calculate();
+  $("investment").value="1000000"; $("buy").value="38.4"; $("current").value="27.4";
+  $("sellValue").value="100000"; $("sellPrice").value="27.4"; $("dividend").value="0";
+  $("fee").value="0.1425"; $("tax").value="0"; $("wholeLots").checked=true; calculate();
 });
 calculate();
 });
