@@ -54,11 +54,54 @@ td:last-child, th:last-child { text-align:right; font-variant-numeric:tabular-nu
 .toggle input { width:18px; min-height:18px; margin-top:2px; }
 footer { font-size:12px; color:light-dark(#63736E,#AAB9B3); line-height:1.6; padding:16px 2px 4px; }
 @media (max-width:600px) { #app {padding:14px;} header,.panel {padding:18px;} .grid,.results {grid-template-columns:1fr;} h1 {font-size:25px;} th,td {padding:10px 5px; font-size:12px;} }
+
+/* Bottom navigation and independent technical-analysis page */
+#app { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.bottom-nav {
+  position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 9px max(14px, calc((100vw - 980px) / 2 + 14px)) calc(9px + env(safe-area-inset-bottom));
+  background: rgba(255,255,255,.96); border-top: 1px solid #D8E2DE;
+  box-shadow: 0 -5px 18px rgba(24,59,59,.08); backdrop-filter: blur(14px);
+}
+.nav-tab {
+  min-height: 54px; display:flex; flex-direction:row; align-items:center; justify-content:center;
+  gap:9px; border-radius:13px; background:transparent; color:#52635E;
+  font-size:14px; font-weight:700; padding:9px 12px;
+}
+.nav-tab.active { background:#DCEAE5; color:#234E52; }
+.nav-icon { font-size:21px; line-height:1; }
+.analysis-header { background:#234E52; }
+.asset-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.asset-tab { background:#F1F5F3; color:#38534D; border:1px solid #D5E1DC; padding:12px 7px; font-size:13px; }
+.asset-tab.active { background:#234E52; color:#fff; border-color:#234E52; }
+.chart-meta { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:18px 0 12px; }
+.chart-meta strong { display:block; font-size:16px; }
+.chart-meta small { display:block; color:#687973; font-size:11px; margin-top:4px; }
+.time-tabs { display:flex; gap:4px; background:#EFF4F1; border-radius:10px; padding:3px; }
+.time-tab { background:transparent; color:#536760; padding:8px 10px; font-size:12px; }
+.time-tab.active { background:#234E52; color:#fff; }
+.tv-frame-wrap { width:100%; height: min(72vh, 680px); min-height:480px; overflow:hidden; border:1px solid #DCE5E0; border-radius:12px; background:#fff; }
+.tv-frame-wrap iframe { width:100%; height:100%; border:0; display:block; }
+.indicator-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.indicator-card { display:flex; flex-direction:column; gap:6px; padding:14px; border-radius:12px; background:#F3F7F5; border:1px solid #E0E8E4; }
+.indicator-card strong { color:#234E52; font-size:14px; }
+.indicator-card span { color:#5E706B; font-size:12px; line-height:1.55; }
+#analysisPage[hidden], #bondPage[hidden] { display:none !important; }
+@media(max-width:600px) {
+  .asset-tabs { gap:5px; }
+  .asset-tab { font-size:12px; padding:11px 4px; }
+  .chart-meta { align-items:flex-start; flex-direction:column; }
+  .tv-frame-wrap { height:68vh; min-height:450px; }
+  .indicator-grid { grid-template-columns:1fr 1fr; }
+  .nav-tab { font-size:13px; }
+}
+
 </style>
 </head>
 <body>
 <div id="app">
-<main>
+<main id="bondPage">
 <header>
   <div class="eyebrow">Investment calculator</div>
   <h1>美債 ETF 損益模擬器</h1>
@@ -117,6 +160,57 @@ footer { font-size:12px; color:light-dark(#63736E,#AAB9B3); line-height:1.6; pad
   <footer>這是估算工具，不是券商對帳單或投資建議。以投入金額反推股數時，實際成交股數會受整張／零股、手續費、券商折扣及價格變動影響。配息是現金流，不保證未來配息；請勿把預估配息當成已實現收益。</footer>
 </section>
 </main>
+
+<main id="analysisPage" hidden>
+  <header class="analysis-header">
+    <div class="eyebrow">Market technical analysis</div>
+    <h1>台股技術分析</h1>
+    <p>獨立行情圖表｜日 K／週 K｜均線、MACD、RSI 等技術指標</p>
+  </header>
+
+  <section class="panel">
+    <h2>選擇分析標的</h2>
+    <div class="asset-tabs" role="group" aria-label="選擇分析標的">
+      <button type="button" class="asset-tab active" data-symbol="TWSE:006208" data-name="富邦台50" aria-pressed="true">富邦台50</button>
+      <button type="button" class="asset-tab" data-symbol="TWSE:2330" data-name="台積電" aria-pressed="false">台積電</button>
+      <button type="button" class="asset-tab" data-symbol="TAIFEX:TXF1!" data-name="台指近月連續" aria-pressed="false">台指近月</button>
+    </div>
+    <div class="chart-meta">
+      <div><strong id="analysisAssetName">富邦台50（006208）</strong><small>行情圖表由 TradingView 線上提供</small></div>
+      <div class="time-tabs" role="group" aria-label="K線週期">
+        <button type="button" class="time-tab active" data-interval="D" aria-pressed="true">日 K</button>
+        <button type="button" class="time-tab" data-interval="W" aria-pressed="false">週 K</button>
+        <button type="button" class="time-tab" data-interval="M" aria-pressed="false">月 K</button>
+      </div>
+    </div>
+    <div class="tv-frame-wrap">
+      <iframe id="technicalChart" title="台股技術分析 K 線圖"
+        src="https://www.tradingview.com/widgetembed/?symbol=TWSE%3A006208&interval=D&hidesidetoolbar=0&symboledit=0&saveimage=0&toolbarbg=F4F7F5&studies=%5B%22MASimple%40tv-basicstudies%22%2C%22MACD%40tv-basicstudies%22%2C%22RSI%40tv-basicstudies%22%5D&theme=light&style=1&timezone=Asia%2FTaipei&withdateranges=1&hideideas=1&locale=zh_TW&autosize=1"
+        loading="lazy" allowfullscreen></iframe>
+    </div>
+    <div class="note-box">可在圖表內切換縮放、查看歷史 K 線，並使用圖表工具自行標記趨勢線與水平價位。圖表行情、交易時段及可能的延遲以 TradingView 與交易所公告為準。</div>
+  </section>
+
+  <section class="panel">
+    <h2>技術分析使用說明</h2>
+    <div class="indicator-grid">
+      <div class="indicator-card"><strong>MA 均線</strong><span>觀察短、中、長期價格方向與均線排列。</span></div>
+      <div class="indicator-card"><strong>MACD</strong><span>觀察趨勢動能、柱體變化與交叉訊號。</span></div>
+      <div class="indicator-card"><strong>RSI</strong><span>觀察相對強弱及超買、超賣區域。</span></div>
+      <div class="indicator-card"><strong>支撐／壓力</strong><span>依歷史波段高低點與價格密集區判讀，不代表保證價位。</span></div>
+    </div>
+    <footer>本頁是獨立行情圖表頁，不會讀取或修改美債模擬器的輸入資料與計算結果。台指近月採連續合約代號，換月時價格可能產生差異，分析時請留意實際交易月份。</footer>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="主要分頁">
+  <button type="button" class="nav-tab active" id="bondNav" aria-current="page">
+    <span class="nav-icon" aria-hidden="true">▤</span><span>美債模擬器</span>
+  </button>
+  <button type="button" class="nav-tab" id="analysisNav">
+    <span class="nav-icon" aria-hidden="true">⌁</span><span>技術分析</span>
+  </button>
+</nav>
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
@@ -196,6 +290,77 @@ $("reset").addEventListener("click",()=>{
 });
 calculate();
 });
+</script>
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+  const bondPage = document.getElementById("bondPage");
+  const analysisPage = document.getElementById("analysisPage");
+  const bondNav = document.getElementById("bondNav");
+  const analysisNav = document.getElementById("analysisNav");
+  function showPage(which) {
+    const isAnalysis = which === "analysis";
+    bondPage.hidden = isAnalysis;
+    analysisPage.hidden = !isAnalysis;
+    bondNav.classList.toggle("active", !isAnalysis);
+    analysisNav.classList.toggle("active", isAnalysis);
+    if (isAnalysis) {
+      bondNav.removeAttribute("aria-current");
+      analysisNav.setAttribute("aria-current", "page");
+    } else {
+      analysisNav.removeAttribute("aria-current");
+      bondNav.setAttribute("aria-current", "page");
+    }
+    window.scrollTo({top:0, behavior:"instant"});
+  }
+  bondNav.addEventListener("click", () => showPage("bond"));
+  analysisNav.addEventListener("click", () => showPage("analysis"));
+
+  const chart = document.getElementById("technicalChart");
+  const assetName = document.getElementById("analysisAssetName");
+  let currentSymbol = "TWSE:006208";
+  let currentName = "富邦台50（006208）";
+  let currentInterval = "D";
+  function loadChart() {
+    const studies = encodeURIComponent(JSON.stringify([
+      "MASimple@tv-basicstudies", "MACD@tv-basicstudies", "RSI@tv-basicstudies"
+    ]));
+    const params = new URLSearchParams({
+      symbol: currentSymbol, interval: currentInterval,
+      hidesidetoolbar: "0", symboledit: "0", saveimage: "0",
+      toolbarbg: "F4F7F5", studies: JSON.stringify([
+        "MASimple@tv-basicstudies", "MACD@tv-basicstudies", "RSI@tv-basicstudies"
+      ]),
+      theme: "light", style: "1", timezone: "Asia/Taipei",
+      withdateranges: "1", hideideas: "1", locale: "zh_TW", autosize: "1"
+    });
+    chart.src = "https://www.tradingview.com/widgetembed/?" + params.toString();
+    assetName.textContent = currentName;
+  }
+  document.querySelectorAll(".asset-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".asset-tab").forEach(b => {
+        b.classList.remove("active"); b.setAttribute("aria-pressed","false");
+      });
+      btn.classList.add("active"); btn.setAttribute("aria-pressed","true");
+      currentSymbol = btn.dataset.symbol;
+      currentName = btn.dataset.name + (currentSymbol === "TWSE:006208" ? "（006208）" :
+        currentSymbol === "TWSE:2330" ? "（2330）" : "（連續合約）");
+      loadChart();
+    });
+  });
+  document.querySelectorAll(".time-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".time-tab").forEach(b => {
+        b.classList.remove("active"); b.setAttribute("aria-pressed","false");
+      });
+      btn.classList.add("active"); btn.setAttribute("aria-pressed","true");
+      currentInterval = btn.dataset.interval;
+      loadChart();
+    });
+  });
+});
+
 </script>
 </body>
 </html>
