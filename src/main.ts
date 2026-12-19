@@ -1,6 +1,6 @@
 
 document.addEventListener("DOMContentLoaded", function () {
-const $ = id => document.getElementById(id);
+const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
 const num = id => Math.max(0, Number($(id).value) || 0);
 const fmt = n => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("zh-TW",{maximumFractionDigits:0});
 const money = n => "$" + fmt(n);
@@ -76,3 +76,72 @@ $("reset").addEventListener("click",()=>{
 });
 calculate();
 });
+
+
+
+
+document.addEventListener("DOMContentLoaded", function () {
+  const bondPage = document.getElementById("bondPage");
+  const analysisPage = document.getElementById("analysisPage");
+  const bondNav = document.getElementById("bondNav");
+  const analysisNav = document.getElementById("analysisNav");
+  function showPage(which) {
+    const isAnalysis = which === "analysis";
+    bondPage.hidden = isAnalysis;
+    analysisPage.hidden = !isAnalysis;
+    bondNav.classList.toggle("active", !isAnalysis);
+    analysisNav.classList.toggle("active", isAnalysis);
+    if (isAnalysis) {
+      bondNav.removeAttribute("aria-current");
+      analysisNav.setAttribute("aria-current", "page");
+    } else {
+      analysisNav.removeAttribute("aria-current");
+      bondNav.setAttribute("aria-current", "page");
+    }
+    window.scrollTo(0, 0);
+  }
+  bondNav.addEventListener("click", () => showPage("bond"));
+  analysisNav.addEventListener("click", () => showPage("analysis"));
+
+  const chart = document.getElementById("technicalChart") as HTMLIFrameElement;
+  const assetName = document.getElementById("analysisAssetName") as HTMLElement;
+  let currentSymbol = "TWSE:006208";
+  let currentName = "富邦台50（006208）";
+  let currentInterval = "D";
+  function loadChart() {
+    const params = new URLSearchParams({
+      symbol: currentSymbol, interval: currentInterval,
+      hidesidetoolbar: "0", symboledit: "0", saveimage: "0",
+      toolbarbg: "F4F7F5", studies: JSON.stringify([
+        "MASimple@tv-basicstudies", "MACD@tv-basicstudies", "RSI@tv-basicstudies"
+      ]),
+      theme: "light", style: "1", timezone: "Asia/Taipei",
+      withdateranges: "1", hideideas: "1", locale: "zh_TW", autosize: "1"
+    });
+    chart.src = "https://www.tradingview.com/widgetembed/?" + params.toString();
+    assetName.textContent = currentName;
+  }
+  document.querySelectorAll<HTMLButtonElement>(".asset-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".asset-tab").forEach(b => {
+        b.classList.remove("active"); b.setAttribute("aria-pressed","false");
+      });
+      btn.classList.add("active"); btn.setAttribute("aria-pressed","true");
+      currentSymbol = btn.dataset.symbol || currentSymbol;
+      currentName = btn.dataset.name + (currentSymbol === "TWSE:006208" ? "（006208）" :
+        currentSymbol === "TWSE:2330" ? "（2330）" : "（連續合約）");
+      loadChart();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>(".time-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".time-tab").forEach(b => {
+        b.classList.remove("active"); b.setAttribute("aria-pressed","false");
+      });
+      btn.classList.add("active"); btn.setAttribute("aria-pressed","true");
+      currentInterval = btn.dataset.interval || currentInterval;
+      loadChart();
+    });
+  });
+});
+
