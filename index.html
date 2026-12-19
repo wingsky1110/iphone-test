@@ -311,7 +311,7 @@ document.addEventListener("DOMContentLoaded", function () {
       analysisNav.removeAttribute("aria-current");
       bondNav.setAttribute("aria-current", "page");
     }
-    window.scrollTo({top:0, behavior:"instant"});
+    window.scrollTo(0, 0);
   }
   bondNav.addEventListener("click", () => showPage("bond"));
   analysisNav.addEventListener("click", () => showPage("analysis"));
@@ -322,9 +322,6 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentName = "富邦台50（006208）";
   let currentInterval = "D";
   function loadChart() {
-    const studies = encodeURIComponent(JSON.stringify([
-      "MASimple@tv-basicstudies", "MACD@tv-basicstudies", "RSI@tv-basicstudies"
-    ]));
     const params = new URLSearchParams({
       symbol: currentSymbol, interval: currentInterval,
       hidesidetoolbar: "0", symboledit: "0", saveimage: "0",
