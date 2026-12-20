@@ -2,7 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./style.css";
-const rootElement = document.getElementById("root");
-if (!rootElement) throw new Error("Root element #root was not found");
-createRoot(rootElement).render(<React.StrictMode><App /></React.StrictMode>);
-if ("serviceWorker" in navigator && import.meta.env.PROD) window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(error => console.error("Service worker registration failed", error)); });
+
+const root = document.getElementById("root");
+if (!root) throw new Error("找不到應用程式掛載位置");
+createRoot(root).render(<React.StrictMode><App /></React.StrictMode>);

@@ -1,3 +1,59 @@
-import { useMemo,useState } from "react";
-type Inputs={investment:string;buy:string;current:string;sellValue:string;sellPrice:string;dividend:string;fee:string;tax:string;wholeLots:boolean}; const initial:Inputs={investment:"1000000",buy:"38.4",current:"27.4",sellValue:"100000",sellPrice:"27.4",dividend:"0",fee:"0.1425",tax:"0",wholeLots:true}; const n=(v:string)=>Math.max(0,Number(v)||0); const fmt=(v:number)=>Math.abs(v).toLocaleString("zh-TW",{maximumFractionDigits:0}); const money=(v:number)=>`${v<0?"−":""}$${fmt(v)}`; const signed=(v:number)=>`${v>0?"+":v<0?"−":""}$${fmt(v)}`;
-export default function BondCalculator(){const [v,setV]=useState<Inputs>(initial);const update=(k:keyof Inputs,x:string|boolean)=>setV(p=>({...p,[k]:x}));const r=useMemo(()=>{const investment=n(v.investment),buy=n(v.buy),current=n(v.current),sellValue=n(v.sellValue),sellPrice=n(v.sellPrice),dividend=n(v.dividend),fee=n(v.fee)/100,tax=n(v.tax)/100;if(buy<=0)return null;let shares=investment/buy;shares=v.wholeLots?Math.floor(shares/1000)*1000:Math.floor(shares);const cost=shares*buy,buyFee=cost*fee,marketBefore=shares*current,soldShares=Math.min(shares,sellPrice>0?Math.floor(sellValue/sellPrice):0),soldGross=soldShares*sellPrice,sellCosts=soldGross*(fee+tax),remainingShares=shares-soldShares,remainingMarket=remainingShares*current,remainingCost=remainingShares*buy,cashIn=soldGross-sellCosts,realized=soldGross-soldShares*buy-soldShares*buy*fee-sellCosts,unrealized=remainingMarket-remainingCost,dividendsTotal=shares*dividend,totalPnl=cashIn+remainingMarket+dividendsTotal-cost-buyFee,fullSellGross=remainingShares*current,liquidateAll=cashIn+fullSellGross-fullSellGross*(fee+tax)+dividendsTotal-cost-buyFee;return{shares,cost,buyFee,marketBefore,soldShares,soldGross,sellCosts,remainingShares,remainingMarket,remainingCost,cashIn,realized,unrealized,dividendsTotal,totalPnl,liquidateAll};},[v]);const field=(k:Exclude<keyof Inputs,"wholeLots">,label:string,step="0.01",note?:string)=><div className="field" key={k}><label htmlFor={k}>{label}</label><input id={k} type="number" min="0" step={step} value={v[k]} onChange={e=>update(k,e.target.value)}/>{note&&<small>{note}</small>}</div>;const metrics=r?[{label:"目前持倉市值（賣出前）",value:money(r.marketBefore),note:`${fmt(r.shares)} 股 × ${n(v.current).toFixed(2)} 元`},{label:"賣出後剩餘 ETF 市值",value:money(r.remainingMarket),note:`${fmt(r.remainingShares)} 股仍持有`},{label:"賣出後現金入袋（扣費用）",value:money(r.cashIn),note:`賣出費用約 ${money(r.sellCosts)}`},{label:"剩餘持倉帳面損益",value:signed(r.unrealized),note:"依買入價與目前市價估算",amount:r.unrealized},{label:"賣出部分已實現損益",value:signed(r.realized),note:"已計入買賣費用與交易稅",amount:r.realized},{label:"整體損益（含配息與費用）",value:signed(r.totalPnl),note:"已賣現金 + 剩餘市值 + 配息 − 成本及費用",amount:r.totalPnl}]:[];return <><header><div className="eyebrow">Investment calculator</div><h1>美債 ETF 損益模擬器</h1><p>輸入投入金額、買入價、目前價與預計賣出價，即時估算剩餘市值、已實現損益與整體損益。</p></header><section className="panel"><h2>1. 投資條件</h2><div className="grid">{field("investment","原始投入金額（元）","1000","輸入當初投入的本金")}{field("buy","買入價格（元）")}{field("current","目前市價（元）")}{field("sellValue","想賣出的金額（元）","1000","輸入 0 表示不賣")}{field("sellPrice","預計賣出價格（元）")}{field("dividend","每股累計配息（元）")}{field("fee","單邊手續費率（%）","0.001","依券商折扣調整")}{field("tax","賣出交易稅率（%）","0.001","請依商品類型確認")}</div><label className="toggle"><input type="checkbox" checked={v.wholeLots} onChange={e=>update("wholeLots",e.target.checked)}/><span>以整張（1 張 = 1,000 股）計算；未滿一張餘額不投入</span></label><div className="actions"><button type="button" className="primary">重新計算</button><button type="button" className="secondary" onClick={()=>setV({...initial,investment:"500000"})}>載入 50 萬範例</button><button type="button" className="secondary" onClick={()=>setV(initial)}>重設</button></div></section><section className="panel"><h2>2. 模擬結果</h2><div className="results">{metrics.map(m=><div className="metric" key={m.label}><div className="label">{m.label}</div><div className={`value ${"amount"in m?(m.amount!<0?"negative":m.amount!>0?"positive":""):""}`}>{m.value}</div><div className="note">{m.note}</div></div>)}</div><div className="note-box">{r?`已按目前輸入估算：${r.totalPnl<0?"整體目前估計損失 "+money(-r.totalPnl):"整體目前估計獲利 "+money(r.totalPnl)}。賣出 ${fmt(r.soldShares)} 股，扣費用後現金入袋 ${money(r.cashIn)}；仍持有 ${fmt(r.remainingShares)} 股，市值 ${money(r.remainingMarket)}。`:"請輸入大於 0 的買入價格。"}</div></section><section className="panel"><h2>3. 明細拆解</h2><table><tbody><tr><th>項目</th><th>金額</th></tr>{r&&[["可買入股數",`${fmt(r.shares)} 股`],["原始買入成本（不含買進手續費）",money(r.cost)],["買進手續費估算",money(r.buyFee)],["賣出股數",`${fmt(r.soldShares)} 股`],["賣出成交金額",money(r.soldGross)],["賣出手續費 + 交易稅",money(r.sellCosts)],["剩餘持倉原始成本",money(r.remainingCost)],["累計配息估算",money(r.dividendsTotal)],["剩餘持倉若立即全賣，整體淨損益",signed(r.liquidateAll)]].map(([label,value])=><tr key={label}><td>{label}</td><td>{value}</td></tr>)}</tbody></table><footer>這是估算工具，不是券商對帳單或投資建議。實際成交股數、手續費及稅額依券商與商品規則為準。配息不保證未來收益。</footer></section></>;}
+import { useMemo, useState } from "react";
+
+type FormState = { principal:string; buy:string; market:string; sellAmount:string; sellPrice:string; dividend:string; fee:string; tax:string; wholeLots:boolean };
+const defaults:FormState = { principal:"500000", buy:"38.4", market:"28.47", sellAmount:"0", sellPrice:"28.47", dividend:"0", fee:"0.1425", tax:"0", wholeLots:true };
+const num=(v:string)=>Math.max(0,Number(v)||0);
+const money=(v:number)=> (v<0?"−":"")+"NT$"+Math.round(Math.abs(v)).toLocaleString("zh-TW");
+const sharesFmt=(v:number)=>Math.floor(v).toLocaleString("zh-TW");
+
+export default function BondCalculator(){
+ const [form,setForm]=useState<FormState>(defaults);
+ const set=(key:keyof FormState,value:string|boolean)=>setForm(old=>({...old,[key]:value}));
+ const result=useMemo(()=>{
+  const principal=num(form.principal),buy=num(form.buy),market=num(form.market),sellPrice=num(form.sellPrice);
+  const fee=num(form.fee)/100,tax=num(form.tax)/100;
+  if(!buy) return null;
+  const rawShares=principal/buy;
+  const shares=form.wholeLots?Math.floor(rawShares/1000)*1000:Math.floor(rawShares);
+  const invested=shares*buy, buyFee=invested*fee;
+  const requested=sellPrice>0?Math.floor(num(form.sellAmount)/sellPrice):0;
+  const sold=Math.min(shares,requested), gross=sold*sellPrice, sellCosts=gross*(fee+tax);
+  const remaining=shares-sold, remainingValue=remaining*market, remainingCost=remaining*buy;
+  const cash=gross-sellCosts, realized=gross-sold*buy-sold*buy*fee-sellCosts;
+  const unrealized=remainingValue-remainingCost;
+  const dividends=shares*num(form.dividend);
+  const total=cash+remainingValue+dividends-invested-buyFee;
+  return {shares,invested,buyFee,marketValue:shares*market,sold,gross,sellCosts,remaining,remainingValue,remainingCost,cash,realized,unrealized,dividends,total};
+ },[form]);
+ const field=(key:Exclude<keyof FormState,"wholeLots">,label:string,step="0.01",hint?:string)=><label className="field" key={key}><span>{label}</span><input type="number" min="0" step={step} value={form[key]} onChange={e=>set(key,e.target.value)} />{hint&&<small>{hint}</small>}</label>;
+ const metric=(label:string,value:string,sub:string,kind="")=><div className="metric" key={label}><div className="metric-label">{label}</div><strong className={kind}>{value}</strong><small>{sub}</small></div>;
+ return <>
+  <header className="hero"><div className="eyebrow">PERSONAL INVESTMENT TOOL</div><h1>美債 ETF 損益模擬器</h1><p>試算持有股數、部分賣出、剩餘市值與整體損益。</p></header>
+  <section className="panel"><div className="section-heading"><span>01</span><h2>投資條件</h2></div>
+   <div className="form-grid">
+    {field("principal","投入本金（元）","1000")}
+    {field("buy","買入價格（元）")}
+    {field("market","目前市價（元）")}
+    {field("sellAmount","預計賣出金額（元）","1000","輸入 0 代表不賣出")}
+    {field("sellPrice","預計賣出價格（元）")}
+    {field("dividend","每股累計配息（元）")}
+    {field("fee","單邊手續費率（%）","0.001")}
+    {field("tax","賣出交易稅率（%）","0.001","請依商品及券商規則設定")}
+   </div>
+   <label className="check-row"><input type="checkbox" checked={form.wholeLots} onChange={e=>set("wholeLots",e.target.checked)}/>以整張（1 張 = 1,000 股）計算</label>
+   <div className="button-row"><button className="button secondary" onClick={()=>setForm(defaults)}>載入 50 萬範例</button><button className="button ghost" onClick={()=>setForm({...defaults,principal:"1000000",buy:"38.4",market:"27.4"})}>重設</button></div>
+  </section>
+  <section className="panel"><div className="section-heading"><span>02</span><h2>試算結果</h2></div>
+   {result ? <><div className="metrics">
+    {metric("持有股數",sharesFmt(result.shares)+" 股","依本金與買入價計算")}
+    {metric("目前持倉市值",money(result.marketValue), "尚未扣除賣出")}
+    {metric("賣出後現金入袋",money(result.cash), "已扣賣出手續費及交易稅")}
+    {metric("剩餘 ETF 市值",money(result.remainingValue),sharesFmt(result.remaining)+" 股")}
+    {metric("已實現損益",(result.realized>=0?"+":"")+money(result.realized),"已計入買賣費用",result.realized>=0?"positive":"negative")}
+    {metric("剩餘持倉損益",(result.unrealized>=0?"+":"")+money(result.unrealized),"未實現損益",result.unrealized>=0?"positive":"negative")}
+   </div><div className="total-card"><span>整體損益（含累計配息及費用）</span><strong className={result.total>=0?"positive":"negative"}>{result.total>=0?"+":""}{money(result.total)}</strong></div>
+   <div className="details"><div><span>買入成本</span><b>{money(result.invested)}</b></div><div><span>買進手續費</span><b>{money(result.buyFee)}</b></div><div><span>賣出成交金額</span><b>{money(result.gross)}</b></div><div><span>賣出費用</span><b>{money(result.sellCosts)}</b></div><div><span>累計配息估算</span><b>{money(result.dividends)}</b></div><div><span>剩餘持倉成本</span><b>{money(result.remainingCost)}</b></div></div></>:<p>請輸入大於 0 的買入價格。</p>}
+  </section>
+  <p className="disclaimer">本工具僅供試算，非投資建議。實際成交股數、手續費、交易稅及配息依券商與商品規則為準。</p>
+ </>;
+}
