@@ -8,23 +8,24 @@ const sharesFmt=(v:number)=>Math.floor(v).toLocaleString("zh-TW");
 
 export default function BondCalculator(){
  const [form,setForm]=useState<FormState>(defaults);
+ const [settledForm,setSettledForm]=useState<FormState>(defaults);
  const set=(key:keyof FormState,value:string|boolean)=>setForm(old=>({...old,[key]:value}));
  const result=useMemo(()=>{
-  const principal=num(form.principal),buy=num(form.buy),market=num(form.market),sellPrice=num(form.sellPrice);
-  const fee=num(form.fee)/100,tax=num(form.tax)/100;
+  const principal=num(settledForm.principal),buy=num(settledForm.buy),market=num(settledForm.market),sellPrice=num(settledForm.sellPrice);
+  const fee=num(settledForm.fee)/100,tax=num(settledForm.tax)/100;
   if(!buy) return null;
   const rawShares=principal/buy;
-  const shares=form.wholeLots?Math.floor(rawShares/1000)*1000:Math.floor(rawShares);
+  const shares=settledForm.wholeLots?Math.floor(rawShares/1000)*1000:Math.floor(rawShares);
   const invested=shares*buy, buyFee=invested*fee;
-  const requested=sellPrice>0?Math.floor(num(form.sellAmount)/sellPrice):0;
+  const requested=sellPrice>0?Math.floor(num(settledForm.sellAmount)/sellPrice):0;
   const sold=Math.min(shares,requested), gross=sold*sellPrice, sellCosts=gross*(fee+tax);
   const remaining=shares-sold, remainingValue=remaining*market, remainingCost=remaining*buy;
   const cash=gross-sellCosts, realized=gross-sold*buy-sold*buy*fee-sellCosts;
   const unrealized=remainingValue-remainingCost;
-  const dividends=shares*num(form.dividend);
+  const dividends=shares*num(settledForm.dividend);
   const total=cash+remainingValue+dividends-invested-buyFee;
   return {shares,invested,buyFee,marketValue:shares*market,sold,gross,sellCosts,remaining,remainingValue,remainingCost,cash,realized,unrealized,dividends,total};
- },[form]);
+ },[settledForm]);
  const field=(key:Exclude<keyof FormState,"wholeLots">,label:string,step="0.01",hint?:string)=><label className="field" key={key}><span>{label}</span><input type="number" min="0" step={step} value={form[key]} onChange={e=>set(key,e.target.value)} />{hint&&<small>{hint}</small>}</label>;
  const metric=(label:string,value:string,sub:string,kind="")=><div className="metric" key={label}><div className="metric-label">{label}</div><strong className={kind}>{value}</strong><small>{sub}</small></div>;
  return <>
@@ -41,7 +42,7 @@ export default function BondCalculator(){
     {field("tax","賣出交易稅率（%）","0.001","請依商品及券商規則設定")}
    </div>
    <label className="check-row"><input type="checkbox" checked={form.wholeLots} onChange={e=>set("wholeLots",e.target.checked)}/>以整張（1 張 = 1,000 股）計算</label>
-   <div className="button-row"><button className="button secondary" onClick={()=>setForm(defaults)}>載入 50 萬範例</button><button className="button ghost" onClick={()=>setForm({...defaults,principal:"1000000",buy:"38.4",market:"27.4"})}>重設</button></div>
+   <div className="button-row"><button className="button secondary" onClick={()=>setSettledForm({...form})}>結算</button><button className="button ghost" onClick={()=>{const reset={...defaults,principal:"1000000",buy:"38.4",market:"27.4"};setForm(reset);setSettledForm(reset);}}>重設</button></div>
   </section>
   <section className="panel"><div className="section-heading"><span>02</span><h2>試算結果</h2></div>
    {result ? <><div className="metrics">
