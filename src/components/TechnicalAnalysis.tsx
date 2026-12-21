@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number };
 type IndicatorPoint = { value: number | null; signal: number | null; histogram: number | null };
@@ -85,7 +85,7 @@ export default function TechnicalAnalysis() {
   const data=useMemo(()=>allData.slice(viewStart,effectiveEnd),[allData,viewStart,effectiveEnd]);
   const latest=allData[allData.length-1];
   const panBy=(bars:number)=>setViewEnd(end=>Math.max(Math.min(allData.length, (end??allData.length)+bars),Math.min(visibleCount,allData.length)));
-  const handleChartPointerDown=(e:React.PointerEvent<SVGSVGElement>)=>{dragRef.current={x:e.clientX,end:effectiveEnd};e.currentTarget.setPointerCapture(e.pointerId);};
+  const handleChartPointerDown=(e:PointerEvent<SVGSVGElement>)=>{dragRef.current={x:e.clientX,end:effectiveEnd};e.currentTarget.setPointerCapture(e.pointerId);};
   const handleChartPointerMove=(e:React.PointerEvent<SVGSVGElement>)=>{if(!dragRef.current)return;const rect=e.currentTarget.getBoundingClientRect();const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));};
   const handleChartPointerUp=()=>{dragRef.current=null;};
   const allCloses=allData.map(x=>x.close);
@@ -93,7 +93,7 @@ export default function TechnicalAnalysis() {
   const ma5=allCloses.map((_,i)=>average(allCloses,5,i)).slice(viewStart,effectiveEnd);
   const ma20=allCloses.map((_,i)=>average(allCloses,20,i)).slice(viewStart,effectiveEnd);
   const ma60=allCloses.map((_,i)=>average(allCloses,60,i)).slice(viewStart,effectiveEnd);
-  const macd=useMemo(()=>{const fast=ema(allCloses,12),slow=ema(allCloses,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);return line.map((v,i)=>({value:v,signal:signal[i],histogram:v-signal[i]})).slice(viewStart,effectiveEnd);},[allCloses.join(",")]);
+  const macd=useMemo(()=>{const fast=ema(allCloses,12),slow=ema(allCloses,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);return line.map((v,i)=>({value:v,signal:signal[i],histogram:v-signal[i]})).slice(viewStart,effectiveEnd);},[allCloses.join(","),viewStart,effectiveEnd]);
   const rsiValues=rsi(allCloses).slice(viewStart,effectiveEnd);
   const kd=useMemo(()=>{
     let prevK=50,prevD=50;
