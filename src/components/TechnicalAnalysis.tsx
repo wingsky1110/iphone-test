@@ -36,6 +36,7 @@ export default function TechnicalAnalysis() {
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [lastUpdated,setLastUpdated]=useState("");
+  const [reloadKey,setReloadKey]=useState(0);
   const current=instruments.find(x=>x.id===symbol)!;
 
   useEffect(()=>{
@@ -44,12 +45,12 @@ export default function TechnicalAnalysis() {
     async function load(){
       setLoading(true);setError("");setCandles([]);
       try{
-        if(current.type==="future") throw new Error("台指期資料來源尚未接通，目前可正常顯示台股 ETF 與個股 K 線。");
+        
         const end=new Date();
         const start=new Date();start.setFullYear(start.getFullYear()-2);
         const date=(d:Date)=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`;};
         const url=new URL("https://api.finmindtrade.com/api/v4/data");
-        url.searchParams.set("dataset","TaiwanStockPrice");
+        url.searchParams.set("dataset",current.type==="future"?"TaiwanFuturesDaily":"TaiwanStockPrice");
         url.searchParams.set("data_id",current.id);
         url.searchParams.set("start_date",date(start));
         url.searchParams.set("end_date",date(end));
@@ -57,7 +58,13 @@ export default function TechnicalAnalysis() {
         if(!response.ok) throw new Error(`行情服務回應異常（${response.status}）`);
         const payload=await response.json();
         if(payload.status!==200 || !Array.isArray(payload.data) || payload.data.length===0) throw new Error(payload.msg || "目前沒有取得行情資料。");
-        const rows:Candle[]=payload.data.map((x:any)=>({date:String(x.date),open:Number(x.open),high:Number(x.max),low:Number(x.min),close:Number(x.close),volume:Number(x.Trading_Volume)||0})).filter((x:Candle)=>[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a:Candle,b:Candle)=>a.date.localeCompare(b.date));
+        let sourceRows=payload.data;
+        if(current.type==="future"){
+          const byDate=new Map<string,any[]>();
+          sourceRows.filter((x:any)=>x.trading_session==="position" && Number(x.close)>0 && Number(x.open)>0).forEach((x:any)=>{const k=String(x.date);if(!byDate.has(k))byDate.set(k,[]);byDate.get(k)!.push(x);});
+          sourceRows=[...byDate.values()].map((items:any[])=>items.sort((a,b)=>Number(b.volume)-Number(a.volume))[0]);
+        }
+        const rows:Candle[]=sourceRows.map((x:any)=>({date:String(x.date),open:Number(x.open),high:Number(x.max),low:Number(x.min),close:Number(x.close),volume:Number(x.Trading_Volume??x.volume)||0})).filter((x:Candle)=>[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a:Candle,b:Candle)=>a.date.localeCompare(b.date));
         if(!active)return;
         setCandles(rows);setLastUpdated(rows[rows.length-1]?.date||"");
       }catch(e){
@@ -67,7 +74,7 @@ export default function TechnicalAnalysis() {
     }
     load();
     return()=>{active=false;controller.abort();};
-  },[current.id,current.type]);
+  },[current.id,current.type,reloadKey]);
 
   const data=useMemo(()=>aggregate(candles,period).slice(-100),[candles,period]);
   const closes=data.map(x=>x.close);
@@ -93,11 +100,11 @@ export default function TechnicalAnalysis() {
     <section className="analysis-section analysis-chart-section"><div className="analysis-chart-heading"><div className="analysis-chart-identity"><span className="analysis-index">02 / PRICE ACTION</span><h2>{current.label}<small>{current.code}</small></h2><p>{lastUpdated? `最後交易日 ${lastUpdated}`:"台股歷史行情"}</p></div><div className="analysis-period-control">{periods.map(([v,label])=><button type="button" key={v} className={period===v?"active":""} onClick={()=>setPeriod(v)} aria-pressed={period===v}>{label}</button>)}</div></div>
       <div className="analysis-quote-strip">{latest?<><div><span>最新收盤</span><strong>{fmt(latest.close)}</strong></div><div><span>漲跌</span><strong className={change>=0?"positive":"negative"}>{change>=0?"+":""}{fmt(change)} ({changePct.toFixed(2)}%)</strong></div><div><span>最高 / 最低</span><strong>{fmt(latest.high)} / {fmt(latest.low)}</strong></div></>:<div><span>行情狀態</span><strong>{loading?"正在載入…":"尚無資料"}</strong></div>}</div>
       <div className="analysis-chart-shell"><div className="analysis-chart-toolbar"><span><i/>K 線走勢</span><span>MA5 · MA20 · MA60</span></div>
-      {loading?<div className="analysis-chart-state"><span className="analysis-spinner"/><strong>正在載入行情資料</strong><small>首次讀取約需數秒，之後切換週期會直接更新。</small></div>:error?<div className="analysis-chart-state"><strong>暫時無法取得行情</strong><small>{error}</small><button onClick={()=>setSymbol(s=>s)}>重新載入</button></div>:<div className="analysis-svg-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${current.label} ${period==="D"?"日":period==="W"?"週":"月"}K 線圖`}><defs><clipPath id="kplot"><rect x={left} y={top} width={plotW} height={plotH}/></clipPath></defs>{Array.from({length:5},(_,i)=>{const v=max-range*i/4;return <g key={i}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#E8EEE9" strokeDasharray="3 4"/><text x={left-7} y={y(v)+4} textAnchor="end" fontSize="10" fill="#84958B">{fmt(v)}</text></g>})}<g clipPath="url(#kplot)">{data.map((c,i)=>{const x=left+i*step+step/2;const up=c.close>=c.open;const color=up?"#D65D58":"#23966F";const h=Math.max(1,Math.abs(y(c.open)-y(c.close)));return <g key={c.date}><line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth="1.2"/><rect x={x-bodyW/2} y={Math.min(y(c.open),y(c.close))} width={bodyW} height={h} fill={color} rx=".6"/></g>})}<path d={path(ma5)} fill="none" stroke="#D5A13B" strokeWidth="1.5"/><path d={path(ma20)} fill="none" stroke="#4D83B9" strokeWidth="1.5"/><path d={path(ma60)} fill="none" stroke="#8B70B5" strokeWidth="1.5"/></g>{[0,Math.floor((data.length-1)/2),data.length-1].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=><text key={i} x={left+i*step+step/2} y={height-7} textAnchor="middle" fontSize="10" fill="#82938A">{data[i]?.date.slice(5)}</text>)}</svg></div>}
+      {loading?<div className="analysis-chart-state"><span className="analysis-spinner"/><strong>正在載入行情資料</strong><small>首次讀取約需數秒，之後切換週期會直接更新。</small></div>:error?<div className="analysis-chart-state"><strong>暫時無法取得行情</strong><small>{error}</small><button onClick={()=>setReloadKey(v=>v+1)}>重新載入</button></div>:<div className="analysis-svg-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${current.label} ${period==="D"?"日":period==="W"?"週":"月"}K 線圖`}><defs><clipPath id="kplot"><rect x={left} y={top} width={plotW} height={plotH}/></clipPath></defs>{Array.from({length:5},(_,i)=>{const v=max-range*i/4;return <g key={i}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#E8EEE9" strokeDasharray="3 4"/><text x={left-7} y={y(v)+4} textAnchor="end" fontSize="10" fill="#84958B">{fmt(v)}</text></g>})}<g clipPath="url(#kplot)">{data.map((c,i)=>{const x=left+i*step+step/2;const up=c.close>=c.open;const color=up?"#D65D58":"#23966F";const h=Math.max(1,Math.abs(y(c.open)-y(c.close)));return <g key={c.date}><line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth="1.2"/><rect x={x-bodyW/2} y={Math.min(y(c.open),y(c.close))} width={bodyW} height={h} fill={color} rx=".6"/></g>})}<path d={path(ma5)} fill="none" stroke="#D5A13B" strokeWidth="1.5"/><path d={path(ma20)} fill="none" stroke="#4D83B9" strokeWidth="1.5"/><path d={path(ma60)} fill="none" stroke="#8B70B5" strokeWidth="1.5"/></g>{[0,Math.floor((data.length-1)/2),data.length-1].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=><text key={i} x={left+i*step+step/2} y={height-7} textAnchor="middle" fontSize="10" fill="#82938A">{data[i]?.date.slice(5)}</text>)}</svg></div>}
       </div>
       <div className="analysis-legend"><span><i className="ma5"/>MA5</span><span><i className="ma20"/>MA20</span><span><i className="ma60"/>MA60</span><span className="legend-note">紅漲綠跌（台股慣例）</span></div>
       <div className="analysis-subcharts"><div className="analysis-subchart"><div><strong>MACD</strong><small>12 / 26 / 9</small></div>{loading||!data.length?<p>等待行情資料</p>:<svg viewBox="0 0 360 100" role="img" aria-label="MACD 指標">{macd.slice(-60).map((p,i)=>{const x=5+i*350/60;const scale=35/Math.max(0.01,...macd.slice(-60).map(z=>Math.abs(z.histogram)));return <rect key={i} x={x} y={50-Math.max(-40,Math.min(40,p.histogram*scale))} width="3" height={Math.max(1,Math.abs(p.histogram*scale))} fill={p.histogram>=0?"#D65D58":"#23966F"}/>})}<line x1="0" x2="360" y1="50" y2="50" stroke="#CBD6CE"/></svg>}</div><div className="analysis-subchart"><div><strong>RSI (14)</strong><small>強弱區間</small></div><strong className="rsi-value">{rsiValues[rsiValues.length-1]===null||!rsiValues.length?"—":fmt(rsiValues[rsiValues.length-1]!)}</strong></div></div>
-      <p className="analysis-chart-caption">資料來源：FinMind 台股歷史日成交資料。週 K、月 K 由日 K 聚合計算；非即時行情，最新資料日期以圖表標示為準。</p>
+      <p className="analysis-chart-caption">資料來源：FinMind 台股／期貨歷史日成交資料。週 K、月 K 由日 K 聚合計算；非即時行情，最新資料日期以圖表標示為準。</p>
     </section>
     <section className="analysis-section analysis-indicators-section"><div className="analysis-section-head"><div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div><span className="analysis-section-note">依圖表行情計算</span></div><div className="analysis-indicator-grid"><article className="analysis-indicator"><span className="analysis-indicator-code">MA</span><div><strong>移動平均線</strong><p>MA5 / MA20 / MA60，觀察趨勢與支撐壓力。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能</strong><p>12 / 26 / 9，觀察快慢線與柱狀體變化。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱指標</strong><p>RSI 14，觀察市場強弱與超買超賣區域。</p></div></article></div></section>
     <footer className="analysis-disclaimer"><span>DATA NOTICE</span><p>本頁使用 FinMind 歷史行情資料，並非盤中即時報價。技術指標由圖表資料計算，僅供研究參考，不構成投資建議。</p></footer>
