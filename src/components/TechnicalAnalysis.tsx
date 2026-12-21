@@ -142,30 +142,69 @@ export default function TechnicalAnalysis() {
     });
   },[data]);
   const analysisLevels=useMemo(()=>{
+    if(data.length<12||!latest)return null;
     const recent=data.slice(-60);
-    if(recent.length<8)return null;
-    const peak=Math.max(...recent.map(x=>x.high)),trough=Math.min(...recent.map(x=>x.low));
-    const peakIndex=data.length-recent.length+recent.findIndex(x=>x.high===peak);
-    const lastIndex=data.length-1;
-    const retrace=(ratio:number)=>peak-(peak-trough)*ratio;
-    const resistance=recent.filter(x=>x.high>(latest?.close??0)).map(x=>x.high).sort((a,b)=>a-b)[0]??peak;
-    const support=recent.filter(x=>x.low<(latest?.close??0)).map(x=>x.low).sort((a,b)=>b-a)[0]??trough;
-    const pivots:number[]=[];
+    const offset=data.length-recent.length;
+    const highs:number[]=[];
+    const lows:number[]=[];
     for(let i=3;i<recent.length-3;i++){
-      const h=recent[i].high;
-      if(h>=Math.max(...recent.slice(i-3,i).map(x=>x.high)) && h>Math.max(...recent.slice(i+1,i+4).map(x=>x.high))) pivots.push(i+data.length-recent.length);
+      const h=recent[i].high,l=recent[i].low;
+      const leftHigh=Math.max(...recent.slice(i-3,i).map(x=>x.high));
+      const rightHigh=Math.max(...recent.slice(i+1,i+4).map(x=>x.high));
+      const leftLow=Math.min(...recent.slice(i-3,i).map(x=>x.low));
+      const rightLow=Math.min(...recent.slice(i+1,i+4).map(x=>x.low));
+      if(h>=leftHigh&&h>rightHigh)highs.push(i+offset);
+      if(l<=leftLow&&l<rightLow)lows.push(i+offset);
     }
-    let trendStart=0,trendSecond=0,trendPrice=0,trendSecondPrice=0,downtrend=false,trendEndPrice=0;
-    for(let j=pivots.length-1;j>=1;j--){
-      const first=pivots[j-1],second=pivots[j];
-      const p1=data[first]?.high??0,p2=data[second]?.high??0;
-      if(p2<p1){
-        trendStart=first;trendSecond=second;trendPrice=p1;trendSecondPrice=p2;
-        trendEndPrice=p2+(p2-p1)/(second-first)*(lastIndex-second);
-        downtrend=true;break;
+    const findZone=(indices:number[],field:"high"|"low",side:"above"|"below")=>{
+      const points=indices.map(index=>({index,price:data[index][field]}))
+        .filter(p=>side==="above"?p.price>latest.close:p.price<latest.close);
+      const clusters:{points:{index:number;price:number}[]}[]=[];
+      points.sort((a,b)=>a.price-b.price).forEach(point=>{
+        let cluster=clusters.find(g=>Math.abs(g.points.reduce((sum,p)=>sum+p.price,0)/g.points.length-point.price)/point.price<=0.007);
+        if(!cluster){cluster={points:[]};clusters.push(cluster);}
+        cluster.points.push(point);
+      });
+      const qualified=clusters.filter(g=>g.points.length>=2).map(g=>({
+        price:g.points.reduce((sum,p)=>sum+p.price,0)/g.points.length,
+        touches:g.points.length,
+        lastTouch:Math.max(...g.points.map(p=>p.index))
+      }));
+      qualified.sort((a,b)=>side==="above"?a.price-b.price:b.price-a.price);
+      return qualified[0]??null;
+    };
+    const resistance=findZone(highs,"high","above");
+    const support=findZone(lows,"low","below");
+    let trend:{first:number;second:number;p1:number;p2:number;end:number}|null=null;
+    for(let j=highs.length-1;j>=1&&!trend;j--){
+      const second=highs[j],p2=data[second].high;
+      for(let k=j-1;k>=0;k--){
+        const first=highs[k],p1=data[first].high;
+        if(second-first<5||p2>=p1*0.98)continue;
+        const slope=(p2-p1)/(second-first);
+        const validBetween=data.slice(first+1,second).every((candle,index)=>candle.high<=p1+slope*(index+1)+Math.max(p1*0.012,0.01));
+        if(!validBetween)continue;
+        const end=p2+slope*(data.length-1-second);
+        if(end<=0)continue;
+        trend={first,second,p1,p2,end};
+        break;
       }
     }
-    return {peak,trough,peakIndex,lastIndex,resistance,support,fib382:retrace(.382),fib50:retrace(.5),fib618:retrace(.618),downtrend,trendStart,trendSecond,trendPrice,trendSecondPrice,trendEndPrice};
+    const peak=recent.reduce((best,x)=>Math.max(best,x.high),-Infinity);
+    const trough=recent.reduce((best,x)=>Math.min(best,x.low),Infinity);
+    return {
+      peak,trough,
+      resistance:resistance?.price??null,
+      support:support?.price??null,
+      resistanceTouches:resistance?.touches??0,
+      supportTouches:support?.touches??0,
+      downtrend:!!trend,
+      trendStart:trend?.first??0,
+      trendSecond:trend?.second??0,
+      trendPrice:trend?.p1??0,
+      trendSecondPrice:trend?.p2??0,
+      trendEndPrice:trend?.end??0
+    };
   },[data,latest]);
 
   async function runAiAnalysis(){
@@ -206,13 +245,13 @@ export default function TechnicalAnalysis() {
       </div>
       <div className="analysis-chart-toolbar"><span><i/>K 線走勢</span><span>{data.length?`${data[0].date} — ${data[data.length-1].date}`:"尚無圖表日期"}</span><span>MA5 · MA20 · MA60</span></div>
       {loading?<div className="analysis-chart-state"><span className="analysis-spinner"/><strong>正在載入行情資料</strong><small>首次讀取約需數秒，之後切換週期會直接更新。</small></div>:error?<div className="analysis-chart-state"><strong>暫時無法取得行情</strong><small>{error}</small><button onClick={()=>setReloadKey(v=>v+1)}>重新載入</button></div>:<div className="analysis-svg-wrap" ref={chartWrapRef}><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${current.label} ${period==="D"?"日":period==="W"?"週":"月"}K 線圖，可左右拖曳`} onPointerDown={handleChartPointerDown} onPointerMove={handleChartPointerMove} onPointerUp={handleChartPointerUp} onPointerCancel={handleChartPointerUp}><defs><clipPath id="kplot"><rect x={left} y={top} width={plotW} height={plotH}/></clipPath></defs><rect x="0" y="0" width={width} height={height} fill="#080D12"/><rect x={left} y={top} width={plotW} height={plotH} fill="#080D12"/>{Array.from({length:5},(_,i)=>{const v=max-range*i/4;return <g key={i}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#26333A" strokeDasharray="4 5"/><text x={width-right+8} y={y(v)+5} textAnchor="start" fontSize="15" fontWeight="700" fill="#D0D9DC">{fmt(v)}</text></g>})}{analysisLevels&&<g opacity=".9">
-        {[{v:analysisLevels.resistance,label:"壓力",color:"#E56F68"},{v:analysisLevels.support,label:"支撐",color:"#24C5A6"}].map((level,i)=><g key={level.label}><line x1={left} x2={width-right} y1={y(level.v)} y2={y(level.v)} stroke={level.color} strokeDasharray={i===0?"9 6":"8 5"} strokeWidth="3.2"/><rect x={width-right+4} y={Math.max(top+3,Math.min(top+plotH-25,y(level.v)-13))} width="72" height="24" rx="5" fill={level.color}/><text x={width-right+10} y={Math.max(top+19,Math.min(top+plotH-9,y(level.v)+4))} fontSize="14" fontWeight="900" fill="#081014">{level.label} {fmt(level.v)}</text></g>)}
+        {[{v:analysisLevels.resistance,label:"壓力",color:"#E56F68"},{v:analysisLevels.support,label:"支撐",color:"#24C5A6"}].filter(level=>level.v!==null).map(level=><g key={level.label}><line x1={left} x2={width-right} y1={y(level.v as number)} y2={y(level.v as number)} stroke={level.color} strokeDasharray="9 6" strokeWidth="2.8"/><rect x={width-right+4} y={Math.max(top+3,Math.min(top+plotH-25,y(level.v as number)-13))} width="72" height="24" rx="5" fill={level.color}/><text x={width-right+10} y={Math.max(top+19,Math.min(top+plotH-9,y(level.v as number)+4))} fontSize="13" fontWeight="900" fill="#081014">{level.label} {fmt(level.v as number)}</text></g>)}
         {analysisLevels.downtrend&&<g><line x1={left+analysisLevels.trendStart*step+step/2} y1={y(analysisLevels.trendPrice)} x2={left+analysisLevels.trendSecond*step+step/2} y2={y(analysisLevels.trendSecondPrice)} stroke="#FFD166" strokeWidth="4.6"/><line x1={left+analysisLevels.trendSecond*step+step/2} y1={y(analysisLevels.trendSecondPrice)} x2={left+analysisLevels.lastIndex*step+step/2} y2={y(analysisLevels.trendEndPrice)} stroke="#FFD166" strokeWidth="4" strokeDasharray="10 7"/><circle cx={left+analysisLevels.trendStart*step+step/2} cy={y(analysisLevels.trendPrice)} r="5" fill="#080D12" stroke="#FFD166" strokeWidth="2.5"/><circle cx={left+analysisLevels.trendSecond*step+step/2} cy={y(analysisLevels.trendSecondPrice)} r="5" fill="#fff" stroke="#D5A13B" strokeWidth="2.5"/><text x={Math.min(width-145,left+analysisLevels.trendSecond*step+step/2+10)} y={Math.max(top+20,y(analysisLevels.trendSecondPrice)-12)} fontSize="15" fontWeight="900" fill="#FFD166" stroke="#080D12" strokeWidth="5" paintOrder="stroke">下降趨勢線</text></g>}
       </g>}
       <g clipPath="url(#kplot)">{data.map((c,i)=>{const x=left+i*step+step/2;const up=c.close>=c.open;const color=up?"#D65D58":"#23966F";const h=Math.max(1,Math.abs(y(c.open)-y(c.close)));return <g key={c.date}><line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth="1.8"/><rect x={x-bodyW/2} y={Math.min(y(c.open),y(c.close))} width={bodyW} height={h} fill={color} rx=".6"/></g>})}<path d={path(ma5)} fill="none" stroke="#F4C04E" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/><path d={path(ma20)} fill="none" stroke="#42C7E8" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/><path d={path(ma60)} fill="none" stroke="#B18AFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/></g>{[0,Math.floor((data.length-1)/2),data.length-1].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=><text key={i} x={i===data.length-1?width-right:left+i*step+step/2} y={height-7} textAnchor={i===data.length-1?"end":"middle"} fontSize="15" fontWeight="800" fill={i===data.length-1?"#F5F2A8":"#C8D2D6"}>{data[i]?.date.slice(5)}</text>)}{data.length>0&&data[data.length-1]?.date===latest?.date&&<g><line x1={left} x2={width-right} y1={y(latest.close)} y2={y(latest.close)} stroke="#F5F2A8" strokeWidth="2.5" strokeDasharray="7 5" opacity=".95"/><circle cx={left+(data.length-1)*step+step/2} cy={y(latest.close)} r="6" fill="#F5F2A8" stroke="#080D12" strokeWidth="2"/></g>}</svg></div>}
       </div>
       <div className="analysis-legend"><span><i className="ma5"/>MA5</span><span><i className="ma20"/>MA20</span><span><i className="ma60"/>MA60</span><span className="legend-note">紅漲綠跌（台股慣例）</span></div>
-      <div className="analysis-level-summary">{analysisLevels&&latest&&<><div><span>趨勢判讀</span><strong>{analysisLevels.downtrend?"下降趨勢":"區間／待確認"}</strong></div><div><span>上方壓力參考</span><strong>{fmt(analysisLevels.resistance)}</strong></div><div><span>近端支撐參考</span><strong>{fmt(analysisLevels.support)}</strong></div><div><span>波段高／低</span><strong>{fmt(analysisLevels.peak)} / {fmt(analysisLevels.trough)}</strong></div></>}</div>
+      <div className="analysis-level-summary">{analysisLevels&&latest&&<><div><span>趨勢判讀</span><strong>{analysisLevels.downtrend?"下降趨勢":"區間／待確認"}</strong></div><div><span>上方壓力參考</span><strong>{analysisLevels.resistance===null?"尚未確認":fmt(analysisLevels.resistance)}</strong></div><div><span>近端支撐參考</span><strong>{analysisLevels.support===null?"尚未確認":fmt(analysisLevels.support)}</strong></div><div><span>波段高／低</span><strong>{fmt(analysisLevels.peak)} / {fmt(analysisLevels.trough)}</strong></div></>}</div>
       <div className="analysis-subcharts"><div className="analysis-subchart"><div><strong>MACD</strong><small>12 / 26 / 9</small></div>{loading||!data.length?<p>等待行情資料</p>:<svg viewBox="0 0 360 100" role="img" aria-label="MACD 指標">{macd.slice(-60).map((p,i)=>{const x=5+i*350/60;const scale=35/Math.max(0.01,...macd.slice(-60).map(z=>Math.abs(z.histogram)));return <rect key={i} x={x} y={50-Math.max(-40,Math.min(40,p.histogram*scale))} width="3" height={Math.max(1,Math.abs(p.histogram*scale))} fill={p.histogram>=0?"#D65D58":"#23966F"}/>})}<line x1="0" x2="360" y1="50" y2="50" stroke="#CBD6CE"/></svg>}</div><div className="analysis-subchart"><div><strong>KD (9,3,3)</strong><small>隨機指標</small></div><div className="analysis-kd-values"><strong>K {kd[kd.length-1]?fmt(kd[kd.length-1].k):"—"}</strong><strong>D {kd[kd.length-1]?fmt(kd[kd.length-1].d):"—"}</strong></div></div><div className="analysis-subchart"><div><strong>RSI (14)</strong><small>相對強弱</small></div><strong className="rsi-value">{rsiValues[rsiValues.length-1]===null||!rsiValues.length?"—":fmt(rsiValues[rsiValues.length-1]!)}</strong></div></div>
       <p className="analysis-chart-caption">資料來源：FinMind 歷史行情。圖中趨勢線、支撐／壓力及費波那契回撤為程式依近期波段自動估算，並非人工畫線或保證價位；週 K、月 K 由日 K 聚合計算，非即時行情。</p>
     </section>
