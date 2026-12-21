@@ -37,6 +37,10 @@ export default function TechnicalAnalysis() {
   const [error,setError]=useState("");
   const [lastUpdated,setLastUpdated]=useState("");
   const [reloadKey,setReloadKey]=useState(0);
+  const [aiReport,setAiReport]=useState<any>(null);
+  const [aiLoading,setAiLoading]=useState(false);
+  const [aiError,setAiError]=useState("");
+  const [aiHorizon,setAiHorizon]=useState("短中線");
   const [visibleCount,setVisibleCount]=useState(60);
   const [viewEnd,setViewEnd]=useState<number|null>(null);
   const dragRef=useRef<{x:number;end:number}|null>(null);
@@ -119,6 +123,22 @@ export default function TechnicalAnalysis() {
     return {peak,trough,peakIndex,lastIndex,resistance,support,fib382:retrace(.382),fib50:retrace(.5),fib618:retrace(.618),downtrend,trendStart:priorHigh.index,trendPrice:priorHigh.value};
   },[data,latest]);
 
+
+  async function runAiAnalysis(){
+    setAiLoading(true);setAiError("");setAiReport(null);
+    try{
+      const response=await fetch("/api/ai-analysis",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        symbol:current.id,label:current.label,period,latest:latest??null,
+        candles:allData.slice(-120),indicators:{ma5:ma5[ma5.length-1],ma20:ma20[ma20.length-1],ma60:ma60[ma60.length-1],macd:macd[macd.length-1],rsi:rsiValues[rsiValues.length-1],kd:kd[kd.length-1],support:analysisLevels?.support,resistance:analysisLevels?.resistance},
+        horizon:aiHorizon
+      })});
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload.error||"AI 分析服務暫時無法使用。");
+      setAiReport(payload);
+    }catch(e){setAiError(e instanceof Error?e.message:"AI 分析連線失敗。");}
+    finally{setAiLoading(false);}
+  }
+
   const width=760,height=330,left=48,right=12,top=16,bottom=26,plotW=width-left-right,plotH=height-top-bottom;
   const min=data.length?Math.min(...data.map(x=>x.low)):0,max=data.length?Math.max(...data.map(x=>x.high)):1,range=max-min||1;
   const y=(v:number)=>top+(max-v)/range*plotH;
@@ -153,6 +173,20 @@ export default function TechnicalAnalysis() {
       <p className="analysis-chart-caption">資料來源：FinMind 歷史行情。圖中趨勢線、支撐／壓力及費波那契回撤為程式依近期波段自動估算，並非人工畫線或保證價位；週 K、月 K 由日 K 聚合計算，非即時行情。</p>
     </section>
     <section className="analysis-section analysis-indicators-section"><div className="analysis-section-head"><div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div><span className="analysis-section-note">依圖表行情計算</span></div><div className="analysis-indicator-grid"><article className="analysis-indicator"><span className="analysis-indicator-code">MA</span><div><strong>移動平均線</strong><p>MA5 / MA20 / MA60，搭配趨勢線與支撐壓力判讀。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能</strong><p>12 / 26 / 9，觀察快慢線交叉及動能變化。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱指標</strong><p>KD 9,3,3 與 RSI 14，觀察短線強弱及超買超賣。</p></div></article></div></section>
+
+    <section className="analysis-section ai-analysis-section">
+      <div className="analysis-section-head"><div><span className="analysis-index">04 / AI RESEARCH</span><h2>AI 智慧分析</h2></div><span className="analysis-section-note">多面向投資研究</span></div>
+      <div className="ai-analysis-intro"><span className="ai-orb">✦</span><div><strong>不只看 K 線，整合市場脈絡</strong><p>預計整合技術面、量價、籌碼、基本面與國際消息，產生有來源及日期的分析。</p></div></div>
+      <div className="ai-horizon-control"><span>分析週期</span>{["短線","短中線","中長線"].map(x=><button type="button" key={x} className={aiHorizon===x?"active":""} onClick={()=>setAiHorizon(x)}>{x}</button>)}</div>
+      <div className="ai-topic-grid">
+        {["技術趨勢","量價結構","法人籌碼","公司基本面","國際總經","產業消息"].map((x,i)=><div className="ai-topic" key={x}><b>{["01","02","03","04","05","06"][i]}</b><span>{x}</span></div>)}
+      </div>
+      <div className="ai-report-action"><button type="button" className="ai-run-button" onClick={runAiAnalysis} disabled={aiLoading||!candles.length}>{aiLoading?"正在分析…":"✦ 開始 AI 綜合分析"}</button><small>AI 服務尚未連線時不會產生虛構分析結果。</small></div>
+      {aiError&&<div className="ai-setup-notice"><strong>尚未啟用 AI 分析服務</strong><p>{aiError}</p><span>待設定 Gemini API Key 與安全後端後，即可產生正式分析。</span></div>}
+      {aiReport&&<div className="ai-report"><div className="ai-report-verdict"><small>AI 綜合觀點</small><strong>{aiReport.outlook||"分析完成"}</strong><span>{aiReport.asOf||"資料日期未提供"}</span></div>{(aiReport.sections||[]).map((s:any)=><article key={s.title}><strong>{s.title}</strong><p>{s.content}</p></article>)}{aiReport.scenarios&&<article><strong>多空情境與風險</strong><p>{aiReport.scenarios}</p></article>}{aiReport.sources&&<article><strong>資料來源</strong><p>{aiReport.sources.map((s:any)=>s.title||s.url).join(" · ")}</p></article>}</div>}
+      <p className="analysis-chart-caption">AI 分析為研究輔助，不保證預測正確；資料不足或來源無法驗證時會明確標示。不是個人化投資保證。</p>
+    </section>
+
     <footer className="analysis-disclaimer"><span>DATA NOTICE</span><p>本頁使用 FinMind 歷史行情資料，並非盤中即時報價。技術指標由圖表資料計算，僅供研究參考，不構成投資建議。</p></footer>
   </div>;
 }
