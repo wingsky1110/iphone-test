@@ -1,126 +1,105 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number };
+type IndicatorPoint = { value: number | null; signal: number | null; histogram: number | null };
 const instruments = [
-  { symbol: "TWSE:006208", label: "富邦台50", code: "006208", description: "台灣大型權值股 ETF", mark: "50" },
-  { symbol: "TWSE:2330", label: "台積電", code: "2330", description: "台灣半導體指標", mark: "TSM" },
-  { symbol: "TAIFEX:TXF1!", label: "台指近月", code: "TXF1!", description: "台指期近月合約", mark: "TX" }
-];
-
-const periods = [["1D", "日 K"], ["1W", "週 K"], ["1M", "月 K"]];
+  { id: "006208", label: "富邦台50", code: "006208", description: "台灣大型權值股 ETF", mark: "50", type: "stock" },
+  { id: "2330", label: "台積電", code: "2330", description: "台灣半導體指標", mark: "TSM", type: "stock" },
+  { id: "TX", label: "台指近月", code: "TXF1!", description: "台指期近月合約", mark: "TX", type: "future" }
+] as const;
+const periods = [["D", "日 K"], ["W", "週 K"], ["M", "月 K"]] as const;
+const fmt = (v: number) => v.toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+const average = (values: number[], n: number, i: number) => i + 1 < n ? null : values.slice(i - n + 1, i + 1).reduce((a,b)=>a+b,0)/n;
+function aggregate(data: Candle[], period: string): Candle[] {
+  if (period === "D") return data;
+  const groups = new Map<string,Candle[]>();
+  data.forEach(c => {
+    const d = new Date(c.date + "T00:00:00+08:00");
+    const key = period === "M"
+      ? c.date.slice(0,7)
+      : (() => { const day=d.getDay() || 7; d.setDate(d.getDate() - day + 1); return d.toISOString().slice(0,10); })();
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key)!.push(c);
+  });
+  return [...groups.entries()].map(([date,items])=>({
+    date, open:items[0].open, high:Math.max(...items.map(x=>x.high)), low:Math.min(...items.map(x=>x.low)),
+    close:items[items.length-1].close, volume:items.reduce((s,x)=>s+x.volume,0)
+  }));
+}
+function ema(values:number[],period:number):number[]{const k=2/(period+1);let prev=values[0]||0;return values.map((v,i)=>{prev=i===0?v:v*k+prev*(1-k);return prev;});}
+function rsi(values:number[],period=14):(number|null)[]{let gains=0,losses=0;return values.map((v,i)=>{if(i===0)return null;const d=v-values[i-1];if(i<=period){gains+=Math.max(0,d);losses+=Math.max(0,-d);if(i<period)return null;gains/=period;losses/=period;}else{gains=(gains*(period-1)+Math.max(0,d))/period;losses=(losses*(period-1)+Math.max(0,-d))/period;}return losses===0?100:100-100/(1+gains/losses);});}
 
 export default function TechnicalAnalysis() {
-  const [symbol, setSymbol] = useState(instruments[0].symbol);
-  const [period, setPeriod] = useState("1D");
-  const [chartError, setChartError] = useState(false);
-  const chartHostRef = useRef<HTMLDivElement>(null);
-  const chartElementRef = useRef<HTMLElement | null>(null);
-  const current = instruments.find((item) => item.symbol === symbol)!;
+  const [symbol,setSymbol]=useState("006208");
+  const [period,setPeriod]=useState("D");
+  const [candles,setCandles]=useState<Candle[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [lastUpdated,setLastUpdated]=useState("");
+  const current=instruments.find(x=>x.id===symbol)!;
 
-  // Load TradingView's modern Web Component once; changing symbol/interval updates it in place.
-  useEffect(() => {
-    let cancelled = false;
-    const mountChart = async () => {
-      try {
-        await import(/* @vite-ignore */ "https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js");
-        if (cancelled || !chartHostRef.current) return;
-        const chart = document.createElement("tv-advanced-chart");
-        chart.setAttribute("symbol", symbol);
-        chart.setAttribute("interval", period);
-        chart.setAttribute("timezone", "Asia/Taipei");
-        chart.setAttribute("locale", "zh_TW");
-        chart.setAttribute("theme", "light");
-        chart.setAttribute("autosize", "true");
-        chart.setAttribute("allow-symbol-change", "false");
-        chart.setAttribute("hide-side-toolbar", "true");
-        chart.style.width = "100%";
-        chart.style.height = "100%";
-        chartHostRef.current.replaceChildren(chart);
-        chartElementRef.current = chart;
-        setChartError(false);
-      } catch {
-        setChartError(true);
-      }
-    };
-    mountChart();
-    return () => { cancelled = true; };
-  }, []);
+  useEffect(()=>{
+    const controller=new AbortController();
+    let active=true;
+    async function load(){
+      setLoading(true);setError("");setCandles([]);
+      try{
+        if(current.type==="future") throw new Error("台指期資料來源尚未接通，目前可正常顯示台股 ETF 與個股 K 線。");
+        const end=new Date();
+        const start=new Date();start.setFullYear(start.getFullYear()-2);
+        const date=(d:Date)=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`;};
+        const url=new URL("https://api.finmindtrade.com/api/v4/data");
+        url.searchParams.set("dataset","TaiwanStockPrice");
+        url.searchParams.set("data_id",current.id);
+        url.searchParams.set("start_date",date(start));
+        url.searchParams.set("end_date",date(end));
+        const response=await fetch(url.toString(),{signal:controller.signal,headers:{Accept:"application/json"}});
+        if(!response.ok) throw new Error(`行情服務回應異常（${response.status}）`);
+        const payload=await response.json();
+        if(payload.status!==200 || !Array.isArray(payload.data) || payload.data.length===0) throw new Error(payload.msg || "目前沒有取得行情資料。");
+        const rows:Candle[]=payload.data.map((x:any)=>({date:String(x.date),open:Number(x.open),high:Number(x.max),low:Number(x.min),close:Number(x.close),volume:Number(x.Trading_Volume)||0})).filter((x:Candle)=>[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a:Candle,b:Candle)=>a.date.localeCompare(b.date));
+        if(!active)return;
+        setCandles(rows);setLastUpdated(rows[rows.length-1]?.date||"");
+      }catch(e){
+        if(!active || (e instanceof DOMException && e.name==="AbortError"))return;
+        setError(e instanceof Error?e.message:"行情載入失敗，請稍後再試。");
+      }finally{if(active)setLoading(false);}
+    }
+    load();
+    return()=>{active=false;controller.abort();};
+  },[current.id,current.type]);
 
-  useEffect(() => {
-    const chart = chartElementRef.current;
-    if (!chart) return;
-    chart.setAttribute("symbol", symbol);
-    chart.setAttribute("interval", period);
-  }, [symbol, period]);
+  const data=useMemo(()=>aggregate(candles,period).slice(-100),[candles,period]);
+  const closes=data.map(x=>x.close);
+  const ma5=closes.map((_,i)=>average(closes,5,i));
+  const ma20=closes.map((_,i)=>average(closes,20,i));
+  const ma60=closes.map((_,i)=>average(closes,60,i));
+  const macd=useMemo(()=>{const fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);return line.map((v,i)=>({value:v,signal:signal[i],histogram:v-signal[i]}));},[closes.join(",")]);
+  const rsiValues=rsi(closes);
+  const width=760,height=330,left=48,right=12,top=16,bottom=26,plotW=width-left-right,plotH=height-top-bottom;
+  const min=data.length?Math.min(...data.map(x=>x.low)):0,max=data.length?Math.max(...data.map(x=>x.high)):1,range=max-min||1;
+  const y=(v:number)=>top+(max-v)/range*plotH;
+  const step=plotW/Math.max(data.length,1),bodyW=Math.max(2,Math.min(8,step*.62));
+  const latest=data[data.length-1];
+  const change=latest&&data.length>1?latest.close-data[data.length-2].close:0;
+  const changePct=latest&&data.length>1?change/data[data.length-2].close*100:0;
+  const path=(values:(number|null)[])=>values.map((v,i)=>v===null?"":`${i===0||values[i-1]===null?"M":"L"} ${left+i*step+step/2} ${y(v)}`).filter(Boolean).join(" ");
 
-  return (
-    <div className="analysis-page">
-      <header className="analysis-hero">
-        <div className="analysis-hero-top">
-          <span className="analysis-eyebrow">MARKET INTELLIGENCE</span>
-          <span className="analysis-live"><i />圖表連線</span>
-        </div>
-        <div className="analysis-hero-copy">
-          <div>
-            <p className="analysis-kicker">TAIWAN MARKET · TECHNICAL VIEW</p>
-            <h1>台股技術分析</h1>
-            <p className="analysis-subtitle">掌握趨勢、動能與市場節奏，讓每一次判讀更有依據。</p>
-          </div>
-          <div className="analysis-hero-mark" aria-hidden="true"><span>TA</span><b>↗</b></div>
-        </div>
-        <div className="analysis-hero-foot"><span>TECHNICAL DASHBOARD</span><span>TWSE / TAIFEX</span></div>
-      </header>
+  return <div className="analysis-page">
+    <header className="analysis-hero"><div className="analysis-hero-top"><span className="analysis-eyebrow">MARKET INTELLIGENCE</span><span className="analysis-live"><i/>台股行情</span></div><div className="analysis-hero-copy"><div><p className="analysis-kicker">TAIWAN MARKET · TECHNICAL VIEW</p><h1>台股技術分析</h1><p className="analysis-subtitle">切換標的即可查看 K 線、均線與動能指標。</p></div><div className="analysis-hero-mark"><span>TA</span><b>↗</b></div></div><div className="analysis-hero-foot"><span>TECHNICAL DASHBOARD</span><span>FINMIND DATA</span></div></header>
 
-      <section className="analysis-section analysis-instruments">
-        <div className="analysis-section-head">
-          <div><span className="analysis-index">01 / WATCHLIST</span><h2>分析標的</h2></div>
-          <span className="analysis-section-note">選擇觀察市場</span>
-        </div>
-        <div className="analysis-asset-grid">
-          {instruments.map((item) => (
-            <button type="button" key={item.symbol} className={symbol === item.symbol ? "analysis-asset active" : "analysis-asset"} onClick={() => setSymbol(item.symbol)} aria-pressed={symbol === item.symbol}>
-              <span className="analysis-asset-mark">{item.mark}</span>
-              <span className="analysis-asset-copy"><strong>{item.label}</strong><small>{item.code}</small><em>{item.description}</em></span>
-              <span className="analysis-asset-arrow">↗</span>
-            </button>
-          ))}
-        </div>
-      </section>
+    <section className="analysis-section analysis-instruments"><div className="analysis-section-head"><div><span className="analysis-index">01 / WATCHLIST</span><h2>分析標的</h2></div><span className="analysis-section-note">選擇觀察市場</span></div><div className="analysis-asset-grid">{instruments.map(item=><button type="button" key={item.id} className={symbol===item.id?"analysis-asset active":"analysis-asset"} onClick={()=>setSymbol(item.id)} aria-pressed={symbol===item.id}><span className="analysis-asset-mark">{item.mark}</span><span className="analysis-asset-copy"><strong>{item.label}</strong><small>{item.code}</small><em>{item.description}</em></span><span className="analysis-asset-arrow">↗</span></button>)}</div></section>
 
-      <section className="analysis-section analysis-chart-section">
-        <div className="analysis-chart-heading">
-          <div className="analysis-chart-identity">
-            <span className="analysis-index">02 / PRICE ACTION</span>
-            <h2>{current.label}<small>{current.code}</small></h2>
-            <p>技術走勢圖 · TradingView</p>
-          </div>
-          <div className="analysis-period-control" aria-label="K線週期">
-            {periods.map(([value, label]) => (
-              <button type="button" key={value} className={period === value ? "active" : ""} onClick={() => setPeriod(value)} aria-pressed={period === value}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <div className="analysis-chart-shell">
-          <div className="analysis-chart-toolbar"><span><i />即時圖表</span><span>TRADINGVIEW ADVANCED CHART</span></div>
-          <div className="analysis-chart-embed" ref={chartHostRef}>
-            {!chartError && <div className="analysis-chart-loading"><span className="analysis-spinner" />正在連接 K 線資料…</div>}
-            {chartError && <div className="analysis-chart-error"><strong>圖表暫時無法載入</strong><span>請檢查網路連線，或直接開啟 TradingView 查看此標的。</span><a href={`https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}`} target="_blank" rel="noreferrer">在 TradingView 開啟 ↗</a></div>}
-          </div>
-        </div>
-        <p className="analysis-chart-caption">切換標的與週期時，圖表會在原位置更新，避免反覆重載整個圖表。行情資料及延遲時間以 TradingView 與交易所公告為準。</p>
-      </section>
-
-      <section className="analysis-section analysis-indicators-section">
-        <div className="analysis-section-head">
-          <div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div>
-          <span className="analysis-section-note">可於圖表中加入指標</span>
-        </div>
-        <div className="analysis-indicator-grid">
-          <article className="analysis-indicator"><span className="analysis-indicator-code">MA</span><div><strong>移動平均線</strong><p>觀察均線排列、趨勢方向與支撐壓力。</p></div></article>
-          <article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能</strong><p>觀察快慢線交叉、柱狀體變化與動能轉折。</p></div></article>
-          <article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱指標</strong><p>觀察市場強弱，以及可能的超買、超賣區域。</p></div></article>
-        </div>
-      </section>
-      <footer className="analysis-disclaimer"><span>IMPORTANT NOTICE</span><p>本頁提供技術圖表與指標觀察，僅供資訊研究參考，不構成投資建議。實際行情及資料更新時間請以資料來源為準。</p></footer>
-    </div>
-  );
+    <section className="analysis-section analysis-chart-section"><div className="analysis-chart-heading"><div className="analysis-chart-identity"><span className="analysis-index">02 / PRICE ACTION</span><h2>{current.label}<small>{current.code}</small></h2><p>{lastUpdated? `最後交易日 ${lastUpdated}`:"台股歷史行情"}</p></div><div className="analysis-period-control">{periods.map(([v,label])=><button type="button" key={v} className={period===v?"active":""} onClick={()=>setPeriod(v)} aria-pressed={period===v}>{label}</button>)}</div></div>
+      <div className="analysis-quote-strip">{latest?<><div><span>最新收盤</span><strong>{fmt(latest.close)}</strong></div><div><span>漲跌</span><strong className={change>=0?"positive":"negative"}>{change>=0?"+":""}{fmt(change)} ({changePct.toFixed(2)}%)</strong></div><div><span>最高 / 最低</span><strong>{fmt(latest.high)} / {fmt(latest.low)}</strong></div></>:<div><span>行情狀態</span><strong>{loading?"正在載入…":"尚無資料"}</strong></div>}</div>
+      <div className="analysis-chart-shell"><div className="analysis-chart-toolbar"><span><i/>K 線走勢</span><span>MA5 · MA20 · MA60</span></div>
+      {loading?<div className="analysis-chart-state"><span className="analysis-spinner"/><strong>正在載入行情資料</strong><small>首次讀取約需數秒，之後切換週期會直接更新。</small></div>:error?<div className="analysis-chart-state"><strong>暫時無法取得行情</strong><small>{error}</small><button onClick={()=>setSymbol(s=>s)}>重新載入</button></div>:<div className="analysis-svg-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${current.label} ${period==="D"?"日":period==="W"?"週":"月"}K 線圖`}><defs><clipPath id="kplot"><rect x={left} y={top} width={plotW} height={plotH}/></clipPath></defs>{Array.from({length:5},(_,i)=>{const v=max-range*i/4;return <g key={i}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#E8EEE9" strokeDasharray="3 4"/><text x={left-7} y={y(v)+4} textAnchor="end" fontSize="10" fill="#84958B">{fmt(v)}</text></g>})}<g clipPath="url(#kplot)">{data.map((c,i)=>{const x=left+i*step+step/2;const up=c.close>=c.open;const color=up?"#D65D58":"#23966F";const h=Math.max(1,Math.abs(y(c.open)-y(c.close)));return <g key={c.date}><line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth="1.2"/><rect x={x-bodyW/2} y={Math.min(y(c.open),y(c.close))} width={bodyW} height={h} fill={color} rx=".6"/></g>})}<path d={path(ma5)} fill="none" stroke="#D5A13B" strokeWidth="1.5"/><path d={path(ma20)} fill="none" stroke="#4D83B9" strokeWidth="1.5"/><path d={path(ma60)} fill="none" stroke="#8B70B5" strokeWidth="1.5"/></g>{[0,Math.floor((data.length-1)/2),data.length-1].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=><text key={i} x={left+i*step+step/2} y={height-7} textAnchor="middle" fontSize="10" fill="#82938A">{data[i]?.date.slice(5)}</text>)}</svg></div>}
+      </div>
+      <div className="analysis-legend"><span><i className="ma5"/>MA5</span><span><i className="ma20"/>MA20</span><span><i className="ma60"/>MA60</span><span className="legend-note">紅漲綠跌（台股慣例）</span></div>
+      <div className="analysis-subcharts"><div className="analysis-subchart"><div><strong>MACD</strong><small>12 / 26 / 9</small></div>{loading||!data.length?<p>等待行情資料</p>:<svg viewBox="0 0 360 100" role="img" aria-label="MACD 指標">{macd.slice(-60).map((p,i)=>{const x=5+i*350/60;const scale=35/Math.max(0.01,...macd.slice(-60).map(z=>Math.abs(z.histogram)));return <rect key={i} x={x} y={50-Math.max(-40,Math.min(40,p.histogram*scale))} width="3" height={Math.max(1,Math.abs(p.histogram*scale))} fill={p.histogram>=0?"#D65D58":"#23966F"}/>})}<line x1="0" x2="360" y1="50" y2="50" stroke="#CBD6CE"/></svg>}</div><div className="analysis-subchart"><div><strong>RSI (14)</strong><small>強弱區間</small></div><strong className="rsi-value">{rsiValues[rsiValues.length-1]===null||!rsiValues.length?"—":fmt(rsiValues[rsiValues.length-1]!)}</strong></div></div>
+      <p className="analysis-chart-caption">資料來源：FinMind 台股歷史日成交資料。週 K、月 K 由日 K 聚合計算；非即時行情，最新資料日期以圖表標示為準。</p>
+    </section>
+    <section className="analysis-section analysis-indicators-section"><div className="analysis-section-head"><div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div><span className="analysis-section-note">依圖表行情計算</span></div><div className="analysis-indicator-grid"><article className="analysis-indicator"><span className="analysis-indicator-code">MA</span><div><strong>移動平均線</strong><p>MA5 / MA20 / MA60，觀察趨勢與支撐壓力。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能</strong><p>12 / 26 / 9，觀察快慢線與柱狀體變化。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱指標</strong><p>RSI 14，觀察市場強弱與超買超賣區域。</p></div></article></div></section>
+    <footer className="analysis-disclaimer"><span>DATA NOTICE</span><p>本頁使用 FinMind 歷史行情資料，並非盤中即時報價。技術指標由圖表資料計算，僅供研究參考，不構成投資建議。</p></footer>
+  </div>;
 }
