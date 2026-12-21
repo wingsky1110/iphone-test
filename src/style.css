@@ -1015,3 +1015,49 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   opacity: 0;
   pointer-events: none;
 }
+
+
+/* Larger, higher-contrast technical chart annotations */
+.analysis-svg-wrap {
+  padding: 10px 7px 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.analysis-svg-wrap svg {
+  min-width: 560px;
+  width: 100%;
+  min-height: 270px;
+  touch-action: pan-y;
+}
+.analysis-level-summary {
+  gap: 8px;
+  padding: 12px;
+}
+.analysis-level-summary>div {
+  padding: 12px 13px;
+  min-height: 62px;
+}
+.analysis-level-summary span {
+  font-size: 12px;
+  font-weight: 650;
+  color: #667D78;
+}
+.analysis-level-summary strong {
+  display: block;
+  margin-top: 5px;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.analysis-chart-caption {
+  font-size: 12px;
+  line-height: 1.75;
+}
+@media(max-width:600px) {
+  .analysis-svg-wrap svg {
+    min-width: 560px;
+    min-height: 270px;
+  }
+  .analysis-level-summary strong { font-size: 15px; }
+}
