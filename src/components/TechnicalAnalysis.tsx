@@ -44,6 +44,8 @@ export default function TechnicalAnalysis() {
   const [visibleCount,setVisibleCount]=useState(20);
   const [viewEnd,setViewEnd]=useState<number|null>(null);
   const dragRef=useRef<{x:number;end:number}|null>(null);
+  const activePointers=useRef<Map<number,{x:number;y:number}>>(new Map());
+  const pinchRef=useRef<{distance:number;count:number}|null>(null);
   const chartWrapRef=useRef<HTMLDivElement|null>(null);
   const current=instruments.find(x=>x.id===symbol)!;
 
@@ -91,9 +93,37 @@ export default function TechnicalAnalysis() {
   const data=useMemo(()=>allData.slice(viewStart,effectiveEnd),[allData,viewStart,effectiveEnd]);
   const latest=allData[allData.length-1];
   const panBy=(bars:number)=>setViewEnd(end=>Math.max(Math.min(allData.length, (end??allData.length)+bars),Math.min(visibleCount,allData.length)));
-  const handleChartPointerDown=(e:PointerEvent<SVGSVGElement>)=>{dragRef.current={x:e.clientX,end:effectiveEnd};e.currentTarget.setPointerCapture(e.pointerId);};
-  const handleChartPointerMove=(e:PointerEvent<SVGSVGElement>)=>{if(!dragRef.current)return;const rect=e.currentTarget.getBoundingClientRect();const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));};
-  const handleChartPointerUp=()=>{dragRef.current=null;};
+  const handleChartPointerDown=(e:PointerEvent<SVGSVGElement>)=>{
+    e.currentTarget.setPointerCapture(e.pointerId);
+    activePointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activePointers.current.size===2){
+      const pts=Array.from(activePointers.current.values());
+      pinchRef.current={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),count:visibleCount};
+      dragRef.current=null;
+    }else if(activePointers.current.size===1){dragRef.current={x:e.clientX,end:effectiveEnd};}
+  };
+  const handleChartPointerMove=(e:PointerEvent<SVGSVGElement>)=>{
+    if(!activePointers.current.has(e.pointerId))return;
+    activePointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activePointers.current.size>=2&&pinchRef.current){
+      const pts=Array.from(activePointers.current.values());
+      const distance=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+      const next=Math.max(10,Math.min(120,Math.round(pinchRef.current.count*pinchRef.current.distance/distance/5)*5));
+      setVisibleCount(next);setViewEnd(null);return;
+    }
+    if(!dragRef.current)return;
+    const rect=e.currentTarget.getBoundingClientRect();
+    const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);
+    setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));
+  };
+  const handleChartPointerUp=(e?:PointerEvent<SVGSVGElement>)=>{
+    if(e)activePointers.current.delete(e.pointerId);
+    if(activePointers.current.size<2)pinchRef.current=null;
+    if(activePointers.current.size===1){
+      const remaining=Array.from(activePointers.current.values())[0];
+      dragRef.current={x:remaining.x,end:effectiveEnd};
+    }else dragRef.current=null;
+  };
   const allCloses=allData.map(x=>x.close);
   const closes=allCloses.slice(viewStart,effectiveEnd);
   const ma5=allCloses.map((_,i)=>average(allCloses,5,i)).slice(viewStart,effectiveEnd);
