@@ -77,6 +77,7 @@ export default function TechnicalAnalysis() {
   },[current.id,current.type,reloadKey]);
 
   const data=useMemo(()=>aggregate(candles,period).slice(-100),[candles,period]);
+  const latest=data[data.length-1];
   const closes=data.map(x=>x.close);
   const ma5=closes.map((_,i)=>average(closes,5,i));
   const ma20=closes.map((_,i)=>average(closes,20,i));
@@ -111,7 +112,7 @@ export default function TechnicalAnalysis() {
   const min=data.length?Math.min(...data.map(x=>x.low)):0,max=data.length?Math.max(...data.map(x=>x.high)):1,range=max-min||1;
   const y=(v:number)=>top+(max-v)/range*plotH;
   const step=plotW/Math.max(data.length,1),bodyW=Math.max(2,Math.min(8,step*.62));
-  const latest=data[data.length-1];
+
   const change=latest&&data.length>1?latest.close-data[data.length-2].close:0;
   const changePct=latest&&data.length>1?change/data[data.length-2].close*100:0;
   const path=(values:(number|null)[])=>values.map((v,i)=>v===null?"":`${i===0||values[i-1]===null?"M":"L"} ${left+i*step+step/2} ${y(v)}`).filter(Boolean).join(" ");
