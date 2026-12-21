@@ -998,3 +998,20 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   }
   .nav-item { min-height: 50px !important; font-size: 11px; }
 }
+
+
+/* Auto-hide bottom navigation on downward scroll; reveal on upward scroll */
+.bottom-nav {
+  transition: transform .28s cubic-bezier(.2,.75,.25,1), opacity .22s ease !important;
+  will-change: transform, opacity;
+}
+.bottom-nav.is-visible {
+  transform: translate(-50%, 0) !important;
+  opacity: 1;
+  pointer-events: auto;
+}
+.bottom-nav.is-hidden {
+  transform: translate(-50%, calc(100% + 24px)) !important;
+  opacity: 0;
+  pointer-events: none;
+}
