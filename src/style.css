@@ -886,3 +886,50 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   }
   .nav-item { min-height: 56px; font-size: 12px; }
 }
+
+
+/* Bond calculator: clear tactile feedback and visible action confirmation */
+.bond-actions button {
+  min-height: 50px;
+  cursor: pointer;
+  transition: transform .14s ease, filter .16s ease, box-shadow .16s ease, background .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.bond-actions button:active {
+  transform: translateY(1px) scale(.985);
+  filter: brightness(.94);
+}
+.bond-actions button:focus-visible,
+.bond-lot-toggle input:focus-visible,
+.bond-field input:focus-visible {
+  outline: 3px solid rgba(34,132,124,.28);
+  outline-offset: 3px;
+}
+.bond-reset {
+  border: 1px solid #D8E3E0;
+  background: #F6F8F7;
+  color: #536A68;
+}
+.bond-reset:active { background: #E8EFEC; }
+.bond-primary {
+  box-shadow: 0 7px 18px rgba(24,104,96,.17);
+}
+.bond-primary:active { box-shadow: 0 2px 7px rgba(24,104,96,.13); }
+.bond-action-feedback {
+  min-height: 18px;
+  margin: 9px 2px 0;
+  color: #24766E;
+  font-size: 12px;
+  font-weight: 600;
+}
+.bond-action-feedback:empty { display:none; }
+.bond-lot-toggle {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bond-lot-toggle:active { opacity: .78; }
+.bond-field input { transition: border-color .16s ease, box-shadow .16s ease; }
+@media(max-width:600px) {
+  .bond-actions button { min-height: 50px; }
+  .bond-action-feedback { font-size: 11px; }
+}
