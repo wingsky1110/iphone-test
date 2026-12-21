@@ -1061,3 +1061,39 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   }
   .analysis-level-summary strong { font-size: 15px; }
 }
+
+
+/* Technical chart: give price action enough room and stronger line contrast */
+.analysis-svg-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 8px 8px;
+  background: #FCFDFC;
+  -webkit-overflow-scrolling: touch;
+}
+.analysis-svg-wrap svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  min-height: 0;
+}
+.analysis-chart-toolbar {
+  min-height: 48px;
+}
+.analysis-legend {
+  gap: 18px;
+  padding: 13px 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.analysis-legend i {
+  width: 24px;
+  height: 3px;
+  border-radius: 4px;
+}
+@media(max-width:600px) {
+  .analysis-svg-wrap { padding: 10px 6px 8px; }
+  .analysis-svg-wrap svg { min-width: 620px; }
+  .analysis-legend { font-size: 12px; gap: 14px; }
+}
