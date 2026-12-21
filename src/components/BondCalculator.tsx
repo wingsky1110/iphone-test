@@ -6,7 +6,8 @@ export default function BondCalculator(){
  const [v,setV]=useState<Inputs>(initial),[settled,setSettled]=useState<Inputs|null>(initial),[actionMessage,setActionMessage]=useState("");
  const update=(k:keyof Inputs,x:string|boolean)=>setV(p=>({...p,[k]:x}));
  const r=useMemo(()=>{
-  if(!settled)return null;\n  const investment=n(settled.investment),buy=n(settled.buy),current=n(settled.current),sellValue=n(settled.sellValue),sellPrice=n(settled.sellPrice),dividend=n(settled.dividend),fee=n(settled.fee)/100,tax=n(settled.tax)/100;
+  if(!settled)return null;
+  const investment=n(settled.investment),buy=n(settled.buy),current=n(settled.current),sellValue=n(settled.sellValue),sellPrice=n(settled.sellPrice),dividend=n(settled.dividend),fee=n(settled.fee)/100,tax=n(settled.tax)/100;
   if(buy<=0)return null;
   let shares=investment/buy; shares=settled.wholeLots?Math.floor(shares/1000)*1000:Math.floor(shares);
   const cost=shares*buy,buyFee=cost*fee,marketBefore=shares*current,soldShares=Math.min(shares,sellPrice>0?Math.floor(sellValue/sellPrice):0),soldGross=soldShares*sellPrice,sellCosts=soldGross*(fee+tax),remainingShares=shares-soldShares,remainingMarket=remainingShares*current,remainingCost=remainingShares*buy,cashIn=soldGross-sellCosts,realized=soldGross-soldShares*buy-soldShares*buy*fee-sellCosts,unrealized=remainingMarket-remainingCost,dividendsTotal=shares*dividend,totalPnl=cashIn+remainingMarket+dividendsTotal-cost-buyFee,fullSellGross=remainingShares*current,liquidateAll=cashIn+fullSellGross-fullSellGross*(fee+tax)+dividendsTotal-cost-buyFee;
