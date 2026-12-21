@@ -181,7 +181,8 @@ export default function TechnicalAnalysis() {
       <div className="ai-topic-grid">
         {["技術趨勢","量價結構","法人籌碼","公司基本面","國際總經","產業消息"].map((x,i)=><div className="ai-topic" key={x}><b>{["01","02","03","04","05","06"][i]}</b><span>{x}</span></div>)}
       </div>
-      <div className="ai-provider-line"><span className="ai-provider-mark">✦</span><span>分析引擎</span><strong>OpenAI</strong><em>尚未連線</em></div>\n      <div className="ai-report-action"><button type="button" className="ai-run-button" disabled title="完成 OpenAI API 與安全後端設定後啟用">OpenAI 尚未連線</button><small>目前尚未設定 API Key 與安全後端，因此暫時無法產生分析報告。</small></div>
+      <div className="ai-provider-line"><span className="ai-provider-mark">✦</span><span>分析引擎</span><strong>OpenAI</strong><em>尚未連線</em></div>
+      <div className="ai-report-action"><button type="button" className="ai-run-button" disabled title="完成 OpenAI API 與安全後端設定後啟用">OpenAI 尚未連線</button><small>目前尚未設定 API Key 與安全後端，因此暫時無法產生分析報告。</small></div>
       {aiError&&<div className="ai-setup-notice"><strong>尚未啟用 AI 分析服務</strong><p>{aiError}</p><span>待設定 OpenAI API Key 與安全後端後，即可產生正式分析。</span></div>}
       {aiReport&&<div className="ai-report"><div className="ai-report-verdict"><small>AI 綜合觀點</small><strong>{aiReport.outlook||"分析完成"}</strong><span>{aiReport.asOf||"資料日期未提供"}</span></div>{(aiReport.sections||[]).map((s:any)=><article key={s.title}><strong>{s.title}</strong><p>{s.content}</p></article>)}{aiReport.scenarios&&<article><strong>多空情境與風險</strong><p>{aiReport.scenarios}</p></article>}{aiReport.sources&&<article><strong>資料來源</strong><p>{aiReport.sources.map((s:any)=>s.title||s.url).join(" · ")}</p></article>}</div>}
       <p className="analysis-chart-caption">AI 分析為研究輔助，不保證預測正確；資料不足或來源無法驗證時會明確標示。不是個人化投資保證。</p>
