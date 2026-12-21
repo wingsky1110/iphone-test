@@ -699,3 +699,22 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .bottom-nav { bottom: calc(10px + env(safe-area-inset-bottom)); width: calc(100vw - 28px); }
   .nav-item { min-height: 60px; }
 }
+
+
+/* OpenAI provider identity in AI research panel */
+.ai-provider-line {
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+  margin:15px 0 2px; padding:11px 13px;
+  border:1px solid #DFEAE7; border-radius:13px;
+  background:linear-gradient(110deg,#F7FAF9,#EFF6F3);
+  color:#718487; font-size:12px;
+}
+.ai-provider-mark {
+  display:grid; place-items:center; width:25px; height:25px;
+  border-radius:9px; background:#173D42; color:#fff; font-size:14px;
+}
+.ai-provider-line strong { color:#176B68; font-size:13px; letter-spacing:.02em; }
+.ai-provider-line em {
+  margin-left:auto; padding:4px 8px; border-radius:20px;
+  background:#FFF4E2; color:#9A6A25; font-size:10px; font-style:normal;
+}
