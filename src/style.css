@@ -258,3 +258,14 @@ footer { color:#82918B; }
  .analysis-asset-grid { grid-template-columns:1fr; }
  .analysis-indicator-grid { grid-template-columns:1fr; }
 }
+
+
+/* Chart loading and fallback states */
+.analysis-chart-embed { position:relative; }
+.analysis-chart-loading,.analysis-chart-error { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:28px 18px; text-align:center; color:#72857A; background:linear-gradient(180deg,#FBFDFC,#F5F8F6); font-size:12px; }
+.analysis-chart-loading { position:absolute; inset:0; min-height:0; }
+.analysis-spinner { width:27px; height:27px; border:3px solid #DCE9E1; border-top-color:#34775C; border-radius:50%; animation:analysis-spin .8s linear infinite; }
+@keyframes analysis-spin { to { transform:rotate(360deg); } }
+.analysis-chart-error strong { color:#294B3C; font-size:15px; }
+.analysis-chart-error span { max-width:270px; line-height:1.6; }
+.analysis-chart-error a { display:inline-flex; margin-top:4px; padding:10px 15px; border-radius:10px; color:#fff; background:#245B49; text-decoration:none; font-weight:750; }
