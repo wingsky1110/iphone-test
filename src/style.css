@@ -1170,3 +1170,13 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .analysis-chart-toolbar { padding: 11px 12px; }
   .analysis-chart-toolbar span:nth-child(2) { font-size: 11px; }
 }
+
+
+/* Touch gestures for chart navigation and two-finger zoom */
+.analysis-svg-wrap svg {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.analysis-svg-wrap svg:active { cursor: grabbing; }
