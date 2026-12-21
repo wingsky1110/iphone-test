@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number };
 type IndicatorPoint = { value: number | null; signal: number | null; histogram: number | null };
@@ -37,6 +37,9 @@ export default function TechnicalAnalysis() {
   const [error,setError]=useState("");
   const [lastUpdated,setLastUpdated]=useState("");
   const [reloadKey,setReloadKey]=useState(0);
+  const [visibleCount,setVisibleCount]=useState(60);
+  const [viewEnd,setViewEnd]=useState<number|null>(null);
+  const dragRef=useRef<{x:number;end:number}|null>(null);
   const current=instruments.find(x=>x.id===symbol)!;
 
   useEffect(()=>{
@@ -76,8 +79,15 @@ export default function TechnicalAnalysis() {
     return()=>{active=false;controller.abort();};
   },[current.id,current.type,reloadKey]);
 
-  const data=useMemo(()=>aggregate(candles,period).slice(-100),[candles,period]);
-  const latest=data[data.length-1];
+  const allData=useMemo(()=>aggregate(candles,period),[candles,period]);
+  const effectiveEnd=Math.min(viewEnd??allData.length,allData.length);
+  const viewStart=Math.max(0,effectiveEnd-visibleCount);
+  const data=useMemo(()=>allData.slice(viewStart,effectiveEnd),[allData,viewStart,effectiveEnd]);
+  const latest=allData[allData.length-1];
+  const panBy=(bars:number)=>setViewEnd(end=>Math.max(Math.min(allData.length, (end??allData.length)+bars),Math.min(visibleCount,allData.length)));
+  const handleChartPointerDown=(e:React.PointerEvent<SVGSVGElement>)=>{dragRef.current={x:e.clientX,end:effectiveEnd};e.currentTarget.setPointerCapture(e.pointerId);};
+  const handleChartPointerMove=(e:React.PointerEvent<SVGSVGElement>)=>{if(!dragRef.current)return;const rect=e.currentTarget.getBoundingClientRect();const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));};
+  const handleChartPointerUp=()=>{dragRef.current=null;};
   const closes=data.map(x=>x.close);
   const ma5=closes.map((_,i)=>average(closes,5,i));
   const ma20=closes.map((_,i)=>average(closes,20,i));
@@ -113,19 +123,24 @@ export default function TechnicalAnalysis() {
   const y=(v:number)=>top+(max-v)/range*plotH;
   const step=plotW/Math.max(data.length,1),bodyW=Math.max(2,Math.min(8,step*.62));
 
-  const change=latest&&data.length>1?latest.close-data[data.length-2].close:0;
-  const changePct=latest&&data.length>1?change/data[data.length-2].close*100:0;
+  const change=latest&&allData.length>1?latest.close-allData[allData.length-2].close:0;
+  const changePct=latest&&allData.length>1?change/allData[allData.length-2].close*100:0;
   const path=(values:(number|null)[])=>values.map((v,i)=>v===null?"":`${i===0||values[i-1]===null?"M":"L"} ${left+i*step+step/2} ${y(v)}`).filter(Boolean).join(" ");
 
   return <div className="analysis-page">
-    <header className="analysis-hero"><div className="analysis-hero-top"><span className="analysis-eyebrow">MARKET INTELLIGENCE</span><span className="analysis-live"><i/>台股行情</span></div><div className="analysis-hero-copy"><div><p className="analysis-kicker">TAIWAN MARKET · TECHNICAL VIEW</p><h1>台股技術分析</h1><p className="analysis-subtitle">切換標的即可查看 K 線、均線與動能指標。</p></div><div className="analysis-hero-mark"><span>TA</span><b>↗</b></div></div><div className="analysis-hero-foot"><span>TECHNICAL DASHBOARD</span><span>FINMIND DATA</span></div></header>
+    <header className="analysis-hero"><div className="analysis-hero-top"><span className="analysis-eyebrow">MARKET INTELLIGENCE</span><span className="analysis-live"><i/>台股行情</span></div><div className="analysis-hero-copy"><div><p className="analysis-kicker">TAIWAN MARKET · TECHNICAL VIEW</p><h1>台股技術分析</h1><p className="analysis-subtitle">可放大近期走勢，左右拖曳查看過去交易日。</p></div><div className="analysis-hero-mark"><span>TA</span><b>↗</b></div></div><div className="analysis-hero-foot"><span>TECHNICAL DASHBOARD</span><span>FINMIND DATA</span></div></header>
 
     <section className="analysis-section analysis-instruments"><div className="analysis-section-head"><div><span className="analysis-index">01 / WATCHLIST</span><h2>分析標的</h2></div><span className="analysis-section-note">選擇觀察市場</span></div><div className="analysis-asset-grid">{instruments.map(item=><button type="button" key={item.id} className={symbol===item.id?"analysis-asset active":"analysis-asset"} onClick={()=>setSymbol(item.id)} aria-pressed={symbol===item.id}><span className="analysis-asset-mark">{item.mark}</span><span className="analysis-asset-copy"><strong>{item.label}</strong><small>{item.code}</small><em>{item.description}</em></span><span className="analysis-asset-arrow">↗</span></button>)}</div></section>
 
     <section className="analysis-section analysis-chart-section"><div className="analysis-chart-heading"><div className="analysis-chart-identity"><span className="analysis-index">02 / PRICE ACTION</span><h2>{current.label}<small>{current.code}</small></h2><p>{lastUpdated? `最後交易日 ${lastUpdated}`:"台股歷史行情"}</p></div><div className="analysis-period-control">{periods.map(([v,label])=><button type="button" key={v} className={period===v?"active":""} onClick={()=>setPeriod(v)} aria-pressed={period===v}>{label}</button>)}</div></div>
       <div className="analysis-quote-strip">{latest?<><div><span>最新收盤</span><strong>{fmt(latest.close)}</strong></div><div><span>漲跌</span><strong className={change>=0?"positive":"negative"}>{change>=0?"+":""}{fmt(change)} ({changePct.toFixed(2)}%)</strong></div><div><span>最高 / 最低</span><strong>{fmt(latest.high)} / {fmt(latest.low)}</strong></div></>:<div><span>行情狀態</span><strong>{loading?"正在載入…":"尚無資料"}</strong></div>}</div>
-      <div className="analysis-chart-shell"><div className="analysis-chart-toolbar"><span><i/>K 線走勢</span><span>MA5 · MA20 · MA60</span></div>
-      {loading?<div className="analysis-chart-state"><span className="analysis-spinner"/><strong>正在載入行情資料</strong><small>首次讀取約需數秒，之後切換週期會直接更新。</small></div>:error?<div className="analysis-chart-state"><strong>暫時無法取得行情</strong><small>{error}</small><button onClick={()=>setReloadKey(v=>v+1)}>重新載入</button></div>:<div className="analysis-svg-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${current.label} ${period==="D"?"日":period==="W"?"週":"月"}K 線圖`}><defs><clipPath id="kplot"><rect x={left} y={top} width={plotW} height={plotH}/></clipPath></defs>{Array.from({length:5},(_,i)=>{const v=max-range*i/4;return <g key={i}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#E8EEE9" strokeDasharray="3 4"/><text x={left-7} y={y(v)+4} textAnchor="end" fontSize="10" fill="#84958B">{fmt(v)}</text></g>})}{analysisLevels&&<g opacity=".9">
+      <div className="analysis-chart-shell">
+      <div className="analysis-chart-controls">
+        <div className="analysis-range-buttons">{[20,40,60,120].map(n=><button type="button" key={n} className={visibleCount===n?"active":""} onClick={()=>{setVisibleCount(n);setViewEnd(null);}}>{n} 根</button>)}</div>
+        <div className="analysis-pan-buttons"><button type="button" aria-label="往較早日期" onClick={()=>panBy(-Math.max(5,Math.floor(visibleCount/2)))}>‹ 較早</button><button type="button" aria-label="回到最新日期" onClick={()=>setViewEnd(null)}>最新</button><button type="button" aria-label="往較新日期" onClick={()=>panBy(Math.max(5,Math.floor(visibleCount/2)))}>較新 ›</button></div>
+      </div>
+      <div className="analysis-chart-toolbar"><span><i/>K 線走勢</span><span>MA5 · MA20 · MA60</span></div>
+      {loading?<div className="analysis-chart-state"><span className="analysis-spinner"/><strong>正在載入行情資料</strong><small>首次讀取約需數秒，之後切換週期會直接更新。</small></div>:error?<div className="analysis-chart-state"><strong>暫時無法取得行情</strong><small>{error}</small><button onClick={()=>setReloadKey(v=>v+1)}>重新載入</button></div>:<div className="analysis-svg-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${current.label} ${period==="D"?"日":period==="W"?"週":"月"}K 線圖，可左右拖曳`} onPointerDown={handleChartPointerDown} onPointerMove={handleChartPointerMove} onPointerUp={handleChartPointerUp} onPointerCancel={handleChartPointerUp}><defs><clipPath id="kplot"><rect x={left} y={top} width={plotW} height={plotH}/></clipPath></defs>{Array.from({length:5},(_,i)=>{const v=max-range*i/4;return <g key={i}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#E8EEE9" strokeDasharray="3 4"/><text x={left-7} y={y(v)+4} textAnchor="end" fontSize="10" fill="#84958B">{fmt(v)}</text></g>})}{analysisLevels&&<g opacity=".9">
         {[{v:analysisLevels.resistance,label:"壓力區",color:"#D97869"},{v:analysisLevels.support,label:"支撐區",color:"#28A99A"},{v:analysisLevels.fib618,label:"回撤 61.8%",color:"#9B8BCB"},{v:analysisLevels.fib50,label:"回撤 50%",color:"#9B8BCB"},{v:analysisLevels.fib382,label:"回撤 38.2%",color:"#9B8BCB"}].map((level,i)=><g key={level.label}><line x1={left} x2={width-right} y1={y(level.v)} y2={y(level.v)} stroke={level.color} strokeDasharray={i<2?"5 3":"3 5"} strokeWidth={i<2?2:1}/><text x={left+6} y={Math.max(top+11,Math.min(top+plotH-3,y(level.v)-5))} fontSize="10" fill={level.color} stroke="#fff" strokeWidth="2.5" paintOrder="stroke">{level.label} {fmt(level.v)}</text></g>)}
         {analysisLevels.downtrend&&<line x1={left+analysisLevels.trendStart*step+step/2} y1={y(analysisLevels.trendPrice)} x2={left+analysisLevels.lastIndex*step+step/2} y2={y(latest?.close??0)} stroke="#D5A13B" strokeWidth="2" strokeDasharray="7 4"/>}
       </g>}
