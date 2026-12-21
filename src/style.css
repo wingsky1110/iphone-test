@@ -328,3 +328,19 @@ footer { color:#82918B; }
  .analysis-kd-values { gap:12px; }
  .analysis-kd-values strong:first-child,.analysis-kd-values strong:last-child { font-size:17px; }
 }
+
+
+/* Candlestick chart zoom and timeline navigation */
+.analysis-chart-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 12px; border-bottom:1px solid #E8EFEA; background:#F8FAF8; }
+.analysis-range-buttons,.analysis-pan-buttons { display:flex; align-items:center; gap:5px; }
+.analysis-chart-controls button { min-height:34px; padding:7px 11px; border:1px solid #DCE7E0; border-radius:9px; background:#fff; color:#597266; font-size:11px; font-weight:800; white-space:nowrap; }
+.analysis-range-buttons button.active { border-color:#285E4B; background:#285E4B; color:#fff; box-shadow:0 3px 8px rgba(34,83,63,.15); }
+.analysis-pan-buttons button:last-child { color:#285E4B; }
+.analysis-svg-wrap svg { cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+.analysis-svg-wrap svg:active { cursor:grabbing; }
+@media(max-width:600px) {
+ .analysis-chart-controls { align-items:stretch; flex-direction:column; gap:8px; padding:9px; }
+ .analysis-range-buttons,.analysis-pan-buttons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+ .analysis-pan-buttons { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .analysis-chart-controls button { padding:8px 5px; font-size:10px; }
+}
