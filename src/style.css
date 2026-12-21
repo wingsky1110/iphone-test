@@ -1097,3 +1097,24 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .analysis-svg-wrap svg { min-width: 620px; }
   .analysis-legend { font-size: 12px; gap: 14px; }
 }
+
+
+/* Keep the latest trading candle visible on mobile chart load */
+.analysis-svg-wrap {
+  overflow-x: auto;
+  scroll-behavior: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.analysis-svg-wrap svg { min-width: 760px !important; }
+@media(max-width:600px) {
+  .analysis-svg-wrap svg { min-width: 760px !important; }
+  .analysis-chart-toolbar { flex-wrap: wrap; gap: 5px 12px; }
+  .analysis-chart-toolbar span:nth-child(2) {
+    color: #176B68;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .01em;
+  }
+}
