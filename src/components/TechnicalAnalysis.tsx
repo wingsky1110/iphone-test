@@ -88,12 +88,13 @@ export default function TechnicalAnalysis() {
   const handleChartPointerDown=(e:React.PointerEvent<SVGSVGElement>)=>{dragRef.current={x:e.clientX,end:effectiveEnd};e.currentTarget.setPointerCapture(e.pointerId);};
   const handleChartPointerMove=(e:React.PointerEvent<SVGSVGElement>)=>{if(!dragRef.current)return;const rect=e.currentTarget.getBoundingClientRect();const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));};
   const handleChartPointerUp=()=>{dragRef.current=null;};
-  const closes=data.map(x=>x.close);
-  const ma5=closes.map((_,i)=>average(closes,5,i));
-  const ma20=closes.map((_,i)=>average(closes,20,i));
-  const ma60=closes.map((_,i)=>average(closes,60,i));
-  const macd=useMemo(()=>{const fast=ema(closes,12),slow=ema(closes,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);return line.map((v,i)=>({value:v,signal:signal[i],histogram:v-signal[i]}));},[closes.join(",")]);
-  const rsiValues=rsi(closes);
+  const allCloses=allData.map(x=>x.close);
+  const closes=allCloses.slice(viewStart,effectiveEnd);
+  const ma5=allCloses.map((_,i)=>average(allCloses,5,i)).slice(viewStart,effectiveEnd);
+  const ma20=allCloses.map((_,i)=>average(allCloses,20,i)).slice(viewStart,effectiveEnd);
+  const ma60=allCloses.map((_,i)=>average(allCloses,60,i)).slice(viewStart,effectiveEnd);
+  const macd=useMemo(()=>{const fast=ema(allCloses,12),slow=ema(allCloses,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);return line.map((v,i)=>({value:v,signal:signal[i],histogram:v-signal[i]})).slice(viewStart,effectiveEnd);},[allCloses.join(",")]);
+  const rsiValues=rsi(allCloses).slice(viewStart,effectiveEnd);
   const kd=useMemo(()=>{
     let prevK=50,prevD=50;
     return data.map((item,i)=>{
