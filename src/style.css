@@ -718,3 +718,84 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   margin-left:auto; padding:4px 8px; border-radius:20px;
   background:#FFF4E2; color:#9A6A25; font-size:10px; font-style:normal;
 }
+
+
+/* Refined compact navigation dock — replaces oversized segmented tray */
+.bottom-nav {
+  left: 50%;
+  right: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(310px, calc(100vw - 48px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 20px;
+  background: linear-gradient(145deg,rgba(19,43,49,.96),rgba(27,62,67,.94));
+  box-shadow: 0 12px 34px rgba(15,39,45,.25), inset 0 1px 0 rgba(255,255,255,.13);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+}
+.nav-item {
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 7px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: rgba(231,241,239,.68);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .015em;
+  white-space: nowrap;
+  transition: background .2s ease, color .2s ease, transform .16s ease, box-shadow .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-item:active { transform: scale(.96); }
+.nav-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.055);
+  color: currentColor;
+}
+.nav-icon svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nav-label { line-height: 1.2; }
+.nav-item.selected {
+  border-color: rgba(139,213,194,.22);
+  background: linear-gradient(135deg,#D8EEE7,#B9DED3);
+  color: #174B4B;
+  box-shadow: 0 4px 13px rgba(0,0,0,.13), inset 0 1px 0 rgba(255,255,255,.75);
+}
+.nav-item.selected .nav-icon {
+  background: rgba(255,255,255,.42);
+  color: #176B68;
+}
+@media(max-width:600px) {
+  .app-shell { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .bottom-nav {
+    width: min(310px, calc(100vw - 48px));
+    bottom: calc(13px + env(safe-area-inset-bottom));
+  }
+  .nav-item { min-height: 52px; font-size: 11px; }
+}
