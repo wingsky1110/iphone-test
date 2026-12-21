@@ -175,14 +175,14 @@ export default function TechnicalAnalysis() {
     <section className="analysis-section analysis-indicators-section"><div className="analysis-section-head"><div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div><span className="analysis-section-note">依圖表行情計算</span></div><div className="analysis-indicator-grid"><article className="analysis-indicator"><span className="analysis-indicator-code">MA</span><div><strong>移動平均線</strong><p>MA5 / MA20 / MA60，搭配趨勢線與支撐壓力判讀。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能</strong><p>12 / 26 / 9，觀察快慢線交叉及動能變化。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱指標</strong><p>KD 9,3,3 與 RSI 14，觀察短線強弱及超買超賣。</p></div></article></div></section>
 
     <section className="analysis-section ai-analysis-section">
-      <div className="analysis-section-head"><div><span className="analysis-index">04 / AI RESEARCH</span><h2>AI 智慧分析</h2></div><span className="analysis-section-note">多面向投資研究</span></div>
-      <div className="ai-analysis-intro"><span className="ai-orb">✦</span><div><strong>不只看 K 線，整合市場脈絡</strong><p>預計整合技術面、量價、籌碼、基本面與國際消息，產生有來源及日期的分析。</p></div></div>
+      <div className="analysis-section-head"><div><span className="analysis-index">04 / AI RESEARCH</span><h2>AI 智慧分析</h2></div><span className="analysis-section-note">OPENAI · 多面向投資研究</span></div>
+      <div className="ai-analysis-intro"><span className="ai-orb">✦</span><div><strong>由 OpenAI 整合市場脈絡</strong><p>整合技術指標、量價結構、法人籌碼、公司基本面、國際總經與產業消息；資料不足時會明確標示，不會編造結論。</p></div></div>
       <div className="ai-horizon-control"><span>分析週期</span>{["短線","短中線","中長線"].map(x=><button type="button" key={x} className={aiHorizon===x?"active":""} onClick={()=>setAiHorizon(x)}>{x}</button>)}</div>
       <div className="ai-topic-grid">
         {["技術趨勢","量價結構","法人籌碼","公司基本面","國際總經","產業消息"].map((x,i)=><div className="ai-topic" key={x}><b>{["01","02","03","04","05","06"][i]}</b><span>{x}</span></div>)}
       </div>
-      <div className="ai-report-action"><button type="button" className="ai-run-button" onClick={runAiAnalysis} disabled={aiLoading||!candles.length}>{aiLoading?"正在分析…":"✦ 開始 AI 綜合分析"}</button><small>AI 服務尚未連線時不會產生虛構分析結果。</small></div>
-      {aiError&&<div className="ai-setup-notice"><strong>尚未啟用 AI 分析服務</strong><p>{aiError}</p><span>待設定 Gemini API Key 與安全後端後，即可產生正式分析。</span></div>}
+      <div className="ai-provider-line"><span className="ai-provider-mark">✦</span><span>分析引擎</span><strong>OpenAI</strong><em>API 尚待設定</em></div>\n      <div className="ai-report-action"><button type="button" className="ai-run-button" onClick={runAiAnalysis} disabled={aiLoading||!candles.length}>{aiLoading?"正在分析…":"✦ 開始 AI 綜合分析"}</button><small>OpenAI API 尚未接通前，不會顯示假分析或虛構消息。</small></div>
+      {aiError&&<div className="ai-setup-notice"><strong>尚未啟用 AI 分析服務</strong><p>{aiError}</p><span>待設定 OpenAI API Key 與安全後端後，即可產生正式分析。</span></div>}
       {aiReport&&<div className="ai-report"><div className="ai-report-verdict"><small>AI 綜合觀點</small><strong>{aiReport.outlook||"分析完成"}</strong><span>{aiReport.asOf||"資料日期未提供"}</span></div>{(aiReport.sections||[]).map((s:any)=><article key={s.title}><strong>{s.title}</strong><p>{s.content}</p></article>)}{aiReport.scenarios&&<article><strong>多空情境與風險</strong><p>{aiReport.scenarios}</p></article>}{aiReport.sources&&<article><strong>資料來源</strong><p>{aiReport.sources.map((s:any)=>s.title||s.url).join(" · ")}</p></article>}</div>}
       <p className="analysis-chart-caption">AI 分析為研究輔助，不保證預測正確；資料不足或來源無法驗證時會明確標示。不是個人化投資保證。</p>
     </section>
