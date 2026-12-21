@@ -86,7 +86,7 @@ export default function TechnicalAnalysis() {
   const latest=allData[allData.length-1];
   const panBy=(bars:number)=>setViewEnd(end=>Math.max(Math.min(allData.length, (end??allData.length)+bars),Math.min(visibleCount,allData.length)));
   const handleChartPointerDown=(e:PointerEvent<SVGSVGElement>)=>{dragRef.current={x:e.clientX,end:effectiveEnd};e.currentTarget.setPointerCapture(e.pointerId);};
-  const handleChartPointerMove=(e:React.PointerEvent<SVGSVGElement>)=>{if(!dragRef.current)return;const rect=e.currentTarget.getBoundingClientRect();const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));};
+  const handleChartPointerMove=(e:PointerEvent<SVGSVGElement>)=>{if(!dragRef.current)return;const rect=e.currentTarget.getBoundingClientRect();const delta=Math.round((dragRef.current.x-e.clientX)/Math.max(rect.width,1)*visibleCount);setViewEnd(Math.max(Math.min(allData.length,dragRef.current.end+delta),Math.min(visibleCount,allData.length)));};
   const handleChartPointerUp=()=>{dragRef.current=null;};
   const allCloses=allData.map(x=>x.close);
   const closes=allCloses.slice(viewStart,effectiveEnd);
