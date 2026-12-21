@@ -11,8 +11,12 @@ export default function App() {
       {tab === "calculator" ? <BondCalculator /> : <TechnicalAnalysis />}
     </main>
     <nav className="bottom-nav" aria-label="主要功能">
-      <button className={tab === "calculator" ? "nav-item selected" : "nav-item"} onClick={() => {setTab("calculator"); window.scrollTo(0,0);}}><span>▤</span>美債模擬器</button>
-      <button className={tab === "analysis" ? "nav-item selected" : "nav-item"} onClick={() => {setTab("analysis"); window.scrollTo(0,0);}}><span>⌁</span>技術分析</button>
+      <button type="button" aria-current={tab === "calculator" ? "page" : undefined} className={tab === "calculator" ? "nav-item selected" : "nav-item"} onClick={() => {setTab("calculator"); window.scrollTo(0,0);}}>
+        <span className="nav-icon" aria-hidden="true">▤</span><span className="nav-label">美債模擬器</span>
+      </button>
+      <button type="button" aria-current={tab === "analysis" ? "page" : undefined} className={tab === "analysis" ? "nav-item selected" : "nav-item"} onClick={() => {setTab("analysis"); window.scrollTo(0,0);}}>
+        <span className="nav-icon" aria-hidden="true">⌁</span><span className="nav-label">技術分析</span>
+      </button>
     </nav>
   </div>;
 }
