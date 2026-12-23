@@ -255,7 +255,8 @@ export default function TechnicalAnalysis() {
       trendSecond:trend?.second??0,
       trendPrice:trend?.p1??0,
       trendSecondPrice:trend?.p2??0,
-      trendEndPrice:trend?.end??0
+      trendEndPrice:trend?.end??0,
+      lastIndex:data.length-1
     };
   },[data,latest]);
 
