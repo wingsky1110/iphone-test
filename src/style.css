@@ -1380,3 +1380,15 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
 .indicator-chart-legend .rsi-line{background:#258CBE}
 .indicator-chart-card .indicator-chart-legend strong{margin-left:auto;color:#24594F}
 @media(max-width:600px){.analysis-legend{gap:10px 13px;font-size:11px}.analysis-legend i{width:18px}.indicator-chart-card>svg{min-height:96px}}
+
+/* Indicator charts live inside each accordion, not in the main chart area */
+.indicator-inline-chart{margin:14px 0 16px;padding:13px;border:1px solid #DCE8E2;border-radius:13px;background:#F8FBF9}
+.indicator-inline-chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.indicator-inline-chart-head b{color:#294D45;font-size:13px}
+.indicator-inline-chart-head span{color:#84958D;font-size:10px}
+.indicator-inline-chart svg{display:block;width:100%;height:auto;min-height:90px;overflow:visible}
+.indicator-inline-chart .indicator-chart-legend{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin-top:8px;color:#687D73;font-size:11px}
+.indicator-inline-chart .indicator-chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.indicator-inline-chart .indicator-chart-legend i{display:inline-block;width:17px;height:3px;border-radius:3px}
+.indicator-inline-chart .rsi-line{background:#258CBE}.indicator-inline-chart .ema20{background:#E89B45}.indicator-inline-chart .ema50{background:#23966F}.indicator-inline-chart .ema200{background:#C36C9C}.indicator-inline-chart .macd-dif{background:#35A9E8}.indicator-inline-chart .macd-dea{background:#E6A34A}.indicator-inline-chart .macd-hist{background:linear-gradient(90deg,#D65D58 50%,#23966F 50%)}.indicator-inline-chart .price-line{background:#71818A}.indicator-inline-chart .vwap{background:#D0A52B}.indicator-inline-chart .bb{background:#9A78D4}.indicator-inline-chart .bb-mid{background:#398DAD}
+@media(max-width:600px){.indicator-inline-chart{padding:10px}.indicator-inline-chart svg{min-height:82px}.indicator-inline-chart-head b{font-size:12px}}
