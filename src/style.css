@@ -1511,3 +1511,62 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .analysis-kd-values{gap:6px}
   .analysis-kd-values strong:first-child,.analysis-kd-values strong:last-child{font-size:14px}
 }
+
+/* KD / RSI are compact readouts, not large feature cards */
+.analysis-subcharts{
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:10px !important;
+  margin:10px 0 8px !important;
+}
+.analysis-subchart{
+  min-width:0 !important;
+  min-height:0 !important;
+  height:92px !important;
+  padding:12px 14px !important;
+  border-radius:14px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  justify-content:space-between !important;
+}
+.analysis-subchart>div:first-child{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:6px !important;
+}
+.analysis-subchart>div:first-child strong{font-size:13px !important;line-height:1.2 !important}
+.analysis-subchart>div:first-child small{font-size:10px !important;white-space:nowrap !important}
+.analysis-kd-values{
+  display:flex !important;
+  align-items:baseline !important;
+  gap:12px !important;
+  margin:0 !important;
+  flex-wrap:nowrap !important;
+}
+.analysis-kd-values strong:first-child,.analysis-kd-values strong:last-child{
+  font-size:17px !important;
+  line-height:1.15 !important;
+  font-weight:750 !important;
+}
+.analysis-subchart .rsi-value{
+  display:block !important;
+  font-size:23px !important;
+  line-height:1.05 !important;
+  margin:0 !important;
+  font-weight:750 !important;
+}
+@media(max-width:600px){
+  .analysis-subcharts{gap:8px !important;margin:9px 0 7px !important}
+  .analysis-subchart{height:82px !important;padding:10px 11px !important;border-radius:13px !important}
+  .analysis-subchart>div:first-child strong{font-size:12px !important}
+  .analysis-subchart>div:first-child small{font-size:9px !important}
+  .analysis-kd-values{gap:8px !important}
+  .analysis-kd-values strong:first-child,.analysis-kd-values strong:last-child{font-size:15px !important}
+  .analysis-subchart .rsi-value{font-size:21px !important}
+}
+@media(max-width:360px){
+  .analysis-subchart{height:78px !important;padding:9px !important}
+  .analysis-kd-values{gap:6px !important}
+  .analysis-kd-values strong:first-child,.analysis-kd-values strong:last-child{font-size:13px !important}
+  .analysis-subchart .rsi-value{font-size:19px !important}
+}
