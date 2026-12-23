@@ -1367,3 +1367,16 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .five-factor-verdict strong { font-size:18px; }
   .five-factor-advice { font-size:13px; }
 }
+
+/* Five technical indicators: visible chart lines and compact legends */
+.analysis-legend .ema20{background:#FFB86B}.analysis-legend .ema50{background:#65D6A6}.analysis-legend .ema200{background:#F28AB2}.analysis-legend .vwap{background:#F5E663}.analysis-legend .bb{background:#A78BFA}
+.analysis-legend{row-gap:10px}
+.indicator-chart-card{display:flex;flex-direction:column;gap:8px}
+.indicator-chart-card>svg{display:block;width:100%;height:auto;min-height:100px;overflow:visible}
+.indicator-chart-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:#667D78;font-size:11px;font-weight:750}
+.indicator-chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.indicator-chart-legend i{display:inline-block;width:18px;height:3px;border-radius:4px}
+.indicator-chart-legend .macd-dif{background:#35A9E8}.indicator-chart-legend .macd-dea{background:#E6A34A}.indicator-chart-legend .macd-hist{background:linear-gradient(90deg,#D65D58 50%,#23966F 50%)}
+.indicator-chart-legend .rsi-line{background:#258CBE}
+.indicator-chart-card .indicator-chart-legend strong{margin-left:auto;color:#24594F}
+@media(max-width:600px){.analysis-legend{gap:10px 13px;font-size:11px}.analysis-legend i{width:18px}.indicator-chart-card>svg{min-height:96px}}
