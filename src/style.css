@@ -1236,3 +1236,104 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .indicator-annotation { padding:12px; }
   .indicator-annotation strong { font-size:14px; }
 }
+
+
+/* Collapsible indicator learning cards */
+.indicator-guide-intro {
+  margin: 14px 0;
+  padding: 16px 18px;
+  border: 1px solid #DCE8E2;
+  border-radius: 15px;
+  background: linear-gradient(135deg,#F3F8F5,#FBFCFA);
+}
+.indicator-guide-intro strong { display:block; color:#1E514B; font-size:17px; font-weight:850; }
+.indicator-guide-intro p { margin:6px 0 0; color:#71847C; font-size:13px; line-height:1.65; }
+.indicator-accordion-list { display:grid; gap:11px; }
+.indicator-accordion {
+  overflow:hidden;
+  border:1px solid #DCE7E1;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 3px 12px rgba(29,67,57,.035);
+}
+.indicator-accordion[open] { border-color:#AFCFC4; box-shadow:0 6px 18px rgba(29,91,77,.07); }
+.indicator-accordion summary {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-height:72px;
+  padding:13px 15px;
+  cursor:pointer;
+  list-style:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.indicator-accordion summary::-webkit-details-marker { display:none; }
+.indicator-accordion-code {
+  display:grid;
+  place-items:center;
+  flex:0 0 48px;
+  height:42px;
+  border-radius:11px;
+  color:#176B68;
+  background:#EAF4F0;
+  font-size:13px;
+  font-weight:900;
+}
+.indicator-accordion-title { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
+.indicator-accordion-title strong { color:#294D45; font-size:15px; font-weight:850; }
+.indicator-accordion-title small { color:#8A9B93; font-size:11px; }
+.indicator-live-state {
+  max-width:34%;
+  color:#176B68;
+  font-size:11px;
+  font-weight:850;
+  text-align:right;
+}
+.indicator-chevron { color:#789087; font-size:22px; transition:transform .2s ease; }
+.indicator-accordion[open] .indicator-chevron { transform:rotate(180deg); }
+.indicator-accordion-body {
+  padding:0 16px 17px;
+  border-top:1px solid #EDF2EF;
+  color:#536B61;
+  font-size:13px;
+  line-height:1.75;
+}
+.indicator-current-note {
+  margin-top:13px;
+  padding:12px 13px;
+  border-left:3px solid #1D9A85;
+  border-radius:9px;
+  background:#F0F7F4;
+}
+.indicator-current-note b { color:#176B68; font-size:12px; }
+.indicator-current-note p { margin:4px 0 0; color:#4D675D; }
+.indicator-accordion-body h4 { margin:16px 0 6px; color:#244B43; font-size:14px; }
+.indicator-accordion-body ul { margin:5px 0 0; padding-left:20px; }
+.indicator-accordion-body li { margin:7px 0; }
+.indicator-caution {
+  margin:13px 0 0;
+  padding:10px 12px;
+  border-radius:9px;
+  color:#8A622C;
+  background:#FFF7E9;
+  font-size:12px;
+}
+.indicator-combination-guide {
+  margin-top:16px;
+  padding:17px;
+  border:1px solid #D7E7DF;
+  border-radius:16px;
+  background:linear-gradient(145deg,#F3F8F5,#EAF3EF);
+}
+.indicator-combination-guide h3 { margin:0 0 9px; color:#1F5148; font-size:16px; }
+.indicator-combination-guide ol { margin:0; padding-left:21px; color:#526C60; font-size:13px; line-height:1.75; }
+.indicator-combination-guide li { margin:7px 0; }
+.indicator-combination-guide > p { margin:12px 0 0; color:#82948B; font-size:12px; line-height:1.65; }
+@media(max-width:600px) {
+  .indicator-accordion summary { gap:8px; padding:12px 10px; }
+  .indicator-accordion-code { flex-basis:40px; height:38px; font-size:11px; }
+  .indicator-accordion-title strong { font-size:14px; }
+  .indicator-accordion-title small { font-size:10px; }
+  .indicator-live-state { max-width:29%; font-size:10px; }
+  .indicator-accordion-body { padding:0 12px 14px; }
+}
