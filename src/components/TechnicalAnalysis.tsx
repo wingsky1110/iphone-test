@@ -131,6 +131,58 @@ export default function TechnicalAnalysis() {
   const ma60=allCloses.map((_,i)=>average(allCloses,60,i)).slice(viewStart,effectiveEnd);
   const macd=useMemo(()=>{const fast=ema(allCloses,12),slow=ema(allCloses,26),line=fast.map((v,i)=>v-slow[i]),signal=ema(line,9);return line.map((v,i)=>({value:v,signal:signal[i],histogram:v-signal[i]})).slice(viewStart,effectiveEnd);},[allCloses.join(","),viewStart,effectiveEnd]);
   const rsiValues=rsi(allCloses).slice(viewStart,effectiveEnd);
+  const ema20All=ema(allCloses,20),ema50All=ema(allCloses,50),ema200All=ema(allCloses,200);
+  const ema20=ema20All.slice(viewStart,effectiveEnd),ema50=ema50All.slice(viewStart,effectiveEnd),ema200=ema200All.slice(viewStart,effectiveEnd);
+  const bollinger=useMemo(()=>allData.map((item,i)=>{
+    if(i<19)return null;
+    const window=allCloses.slice(i-19,i+1);
+    const mid=window.reduce((sum,v)=>sum+v,0)/20;
+    const variance=window.reduce((sum,v)=>sum+(v-mid)**2,0)/20;
+    const sd=Math.sqrt(variance);
+    return {mid,upper:mid+2*sd,lower:mid-2*sd};
+  }).slice(viewStart,effectiveEnd),[allData,allCloses.join(","),viewStart,effectiveEnd]);
+  const vwapSeries=useMemo(()=>allData.map((item,i)=>{
+    const start=Math.max(0,i-19);
+    let pv=0,vol=0;
+    for(let j=start;j<=i;j++){
+      const row=allData[j],typical=(row.high+row.low+row.close)/3;
+      pv+=typical*row.volume;vol+=row.volume;
+    }
+    return vol>0?pv/vol:null;
+  }).slice(viewStart,effectiveEnd),[allData,viewStart,effectiveEnd]);
+  const indicatorNotes=useMemo(()=>{
+    if(!latest||!allData.length)return [];
+    const notes:{name:string;state:string;detail:string;tone:string}[]=[];
+    const lastRsi=rsi(allCloses).at(-1);
+    const e20=ema20All.at(-1),e50=ema50All.at(-1),e200=ema200All.at(-1);
+    const mLine=macd.at(-1);
+    const prevMacd=macd.at(-2);
+    const bb=bollinger.at(-1);
+    const vw=vwapSeries.at(-1);
+    if(lastRsi!==null&&lastRsi!==undefined){
+      notes.push({name:"RSI 14",state:lastRsi>=70?"偏熱":lastRsi<=30?"偏弱／超賣區":"中性區",detail:lastRsi>=70?"RSI 已進入 70 以上區域，留意過熱與背離；不宜單憑 RSI 判斷賣出。":lastRsi<=30?"RSI 落在 30 以下，代表近期賣壓較重；需等待價格止跌或動能轉強確認。":"RSI 尚未進入傳統超買／超賣區，搭配趨勢與量價觀察。",tone:lastRsi>=70?"warning":lastRsi<=30?"info":"neutral"});
+    }
+    if(e20&&e50&&e200){
+      const bull=latest.close>e20&&e20>e50&&e50>e200;
+      const bear=latest.close<e20&&e20<e50&&e50<e200;
+      notes.push({name:"EMA 20 / 50 / 200",state:bull?"多頭排列":bear?"空頭排列":"均線糾結／排列未確認",detail:`收盤價 ${latest.close.toFixed(2)}；EMA20 ${e20.toFixed(2)}、EMA50 ${e50.toFixed(2)}、EMA200 ${e200.toFixed(2)}。均線排列用來辨識趨勢，不代表價格必然沿均線運行。`,tone:bull?"positive":bear?"warning":"neutral"});
+    }
+    if(mLine&&prevMacd){
+      const crossedUp=prevMacd.value<=prevMacd.signal&&mLine.value>mLine.signal;
+      const crossedDown=prevMacd.value>=prevMacd.signal&&mLine.value<mLine.signal;
+      notes.push({name:"MACD 12 / 26 / 9",state:crossedUp?"最新一根形成黃金交叉":crossedDown?"最新一根形成死亡交叉":mLine.value>mLine.signal?"快線在訊號線上方":"快線在訊號線下方",detail:"觀察快慢線交叉及柱體擴張／收斂；交叉訊號可能落後價格，應搭配趨勢確認。",tone:crossedUp?"positive":crossedDown?"warning":"neutral"});
+    }
+    if(vw!==null&&vw!==undefined){
+      notes.push({name:"區間 VWAP（20 根）",state:latest.close>vw?"價格在 VWAP 上方":"價格在 VWAP 下方",detail:`近 20 根 K 線的成交量加權平均價約 ${vw.toFixed(2)}。此處為日／週／月 K 的區間 VWAP，不是盤中即時 VWAP。`,tone:latest.close>vw?"positive":"warning"});
+    }else{
+      notes.push({name:"VWAP",state:"成交量資料不足",detail:"目前行情資料沒有足夠成交量，暫不計算 VWAP。",tone:"neutral"});
+    }
+    if(bb){
+      const state=latest.close>=bb.upper?"觸及／突破上軌":latest.close<=bb.lower?"觸及／跌破下軌":"布林通道中間區";
+      notes.push({name:"布林通道（20, 2）",state,detail:`上軌 ${bb.upper.toFixed(2)}／中軌 ${bb.mid.toFixed(2)}／下軌 ${bb.lower.toFixed(2)}。貼近上軌不等於必然反轉，需觀察帶寬與趨勢。`,tone:latest.close>=bb.upper?"warning":latest.close<=bb.lower?"info":"neutral"});
+    }
+    return notes;
+  },[latest,allCloses.join(","),allData,macd,bollinger,vwapSeries,ema20All.at(-1),ema50All.at(-1),ema200All.at(-1)]);
   const kd=useMemo(()=>{
     let prevK=50,prevD=50;
     return data.map((item,i)=>{
@@ -255,7 +307,7 @@ export default function TechnicalAnalysis() {
       <div className="analysis-subcharts"><div className="analysis-subchart"><div><strong>MACD</strong><small>12 / 26 / 9</small></div>{loading||!data.length?<p>等待行情資料</p>:<svg viewBox="0 0 360 100" role="img" aria-label="MACD 指標">{macd.slice(-60).map((p,i)=>{const x=5+i*350/60;const scale=35/Math.max(0.01,...macd.slice(-60).map(z=>Math.abs(z.histogram)));return <rect key={i} x={x} y={50-Math.max(-40,Math.min(40,p.histogram*scale))} width="3" height={Math.max(1,Math.abs(p.histogram*scale))} fill={p.histogram>=0?"#D65D58":"#23966F"}/>})}<line x1="0" x2="360" y1="50" y2="50" stroke="#CBD6CE"/></svg>}</div><div className="analysis-subchart"><div><strong>KD (9,3,3)</strong><small>隨機指標</small></div><div className="analysis-kd-values"><strong>K {kd[kd.length-1]?fmt(kd[kd.length-1].k):"—"}</strong><strong>D {kd[kd.length-1]?fmt(kd[kd.length-1].d):"—"}</strong></div></div><div className="analysis-subchart"><div><strong>RSI (14)</strong><small>相對強弱</small></div><strong className="rsi-value">{rsiValues[rsiValues.length-1]===null||!rsiValues.length?"—":fmt(rsiValues[rsiValues.length-1]!)}</strong></div></div>
       <p className="analysis-chart-caption">資料來源：FinMind 歷史行情。圖中趨勢線、支撐／壓力及費波那契回撤為程式依近期波段自動估算，並非人工畫線或保證價位；週 K、月 K 由日 K 聚合計算，非即時行情。</p>
     </section>
-    <section className="analysis-section analysis-indicators-section"><div className="analysis-section-head"><div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div><span className="analysis-section-note">依圖表行情計算</span></div><div className="analysis-indicator-grid"><article className="analysis-indicator"><span className="analysis-indicator-code">MA</span><div><strong>移動平均線</strong><p>MA5 / MA20 / MA60，搭配趨勢線與支撐壓力判讀。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能</strong><p>12 / 26 / 9，觀察快慢線交叉及動能變化。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱指標</strong><p>KD 9,3,3 與 RSI 14，觀察短線強弱及超買超賣。</p></div></article></div></section>
+    <section className="analysis-section analysis-indicators-section"><div className="analysis-section-head"><div><span className="analysis-index">03 / INDICATORS</span><h2>技術指標</h2></div><span className="analysis-section-note">依圖表行情計算</span></div><div className="analysis-indicator-grid"><article className="analysis-indicator"><span className="analysis-indicator-code">RSI</span><div><strong>相對強弱（14）</strong><p>觀察 70／30 區間、強弱變化及可能背離；不單獨當作買賣訊號。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">EMA</span><div><strong>指數移動平均線</strong><p>新增 EMA20／50／200，觀察短中長期趨勢排列及回檔支撐。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">MACD</span><div><strong>趨勢動能（12／26／9）</strong><p>標註黃金交叉、死亡交叉及動能變化。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">VWAP</span><div><strong>成交量加權均價</strong><p>以近 20 根 K 線計算區間 VWAP；非盤中即時 VWAP。</p></div></article><article className="analysis-indicator"><span className="analysis-indicator-code">BB</span><div><strong>布林通道（20，2）</strong><p>觀察通道上中下軌、帶寬及價格相對位置。</p></div></article></div><div className="indicator-annotation-list"><h3>指標自動註解</h3><p>依最新資料計算，訊號需搭配價格結構判讀。</p>{indicatorNotes.map(note=><article className={`indicator-annotation ${note.tone}`} key={note.name}><div><strong>{note.name}</strong><span>{note.state}</span></div><p>{note.detail}</p></article>)}</div></section>
 
     <section className="analysis-section ai-analysis-section">
       <div className="analysis-section-head"><div><span className="analysis-index">04 / AI RESEARCH</span><h2>AI 智慧分析</h2></div><span className="analysis-section-note">OPENAI · 多面向投資研究</span></div>
