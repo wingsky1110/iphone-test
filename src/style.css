@@ -1180,3 +1180,59 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   cursor: grab;
 }
 .analysis-svg-wrap svg:active { cursor: grabbing; }
+
+
+/* Indicator explanations and signal annotations */
+.indicator-annotation-list {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #DCE8E2;
+  border-radius: 18px;
+  background: linear-gradient(145deg,#F7FBF8,#EEF5F2);
+}
+.indicator-annotation-list h3 {
+  margin: 0 0 5px;
+  color: #173F3D;
+  font-size: 18px;
+  font-weight: 850;
+}
+.indicator-annotation-list > p {
+  margin: 0 0 14px;
+  color: #7C9188;
+  font-size: 13px;
+}
+.indicator-annotation {
+  margin-top: 10px;
+  padding: 14px 15px;
+  border: 1px solid #DFE9E3;
+  border-left: 4px solid #9AAFA6;
+  border-radius: 12px;
+  background: rgba(255,255,255,.88);
+}
+.indicator-annotation.positive { border-left-color:#1D9A78; }
+.indicator-annotation.warning { border-left-color:#D88942; }
+.indicator-annotation.info { border-left-color:#4A91B8; }
+.indicator-annotation > div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.indicator-annotation strong { color:#244A43; font-size:15px; }
+.indicator-annotation span {
+  color:#176B68;
+  font-size:13px;
+  font-weight:850;
+}
+.indicator-annotation p {
+  margin:7px 0 0;
+  color:#71847C;
+  font-size:13px;
+  line-height:1.65;
+}
+@media(max-width:600px) {
+  .indicator-annotation-list { padding:14px; }
+  .indicator-annotation { padding:12px; }
+  .indicator-annotation strong { font-size:14px; }
+}
