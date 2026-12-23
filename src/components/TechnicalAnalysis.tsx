@@ -150,6 +150,45 @@ export default function TechnicalAnalysis() {
     }
     return vol>0?pv/vol:null;
   }).slice(viewStart,effectiveEnd),[allData,viewStart,effectiveEnd]);
+  const fiveFactorAssessment=useMemo(()=>{
+    if(!latest)return null;
+    let score=0;const factors:{name:string;signal:string;reason:string;score:number}[]=[];
+    const lastRsi=rsi(allCloses).at(-1);
+    const e20=ema20All.at(-1),e50=ema50All.at(-1),e200=ema200All.at(-1);
+    const m=macd.at(-1),prev=macd.at(-2),bb=bollinger.at(-1),vw=vwapSeries.at(-1);
+    const addFactor=(name:string,signal:string,reason:string,value:number)=>{score+=value;factors.push({name,signal,reason,score:value});};
+    if(e20&&e50&&e200){
+      if(latest.close>e20&&e20>e50&&e50>e200)addFactor("EMA 趨勢","偏多","價格站上 EMA20，且 EMA20／50／200 多頭排列。",2);
+      else if(latest.close<e20&&e20<e50&&e50<e200)addFactor("EMA 趨勢","偏空","價格低於 EMA20，且 EMA20／50／200 空頭排列。",-2);
+      else addFactor("EMA 趨勢","中性","均線尚未形成完整多頭或空頭排列。",0);
+    }
+    if(lastRsi!==null&&lastRsi!==undefined){
+      if(lastRsi>=70)addFactor("RSI 14","偏熱",`RSI ${lastRsi.toFixed(1)}，進入偏熱區；不直接視為賣出訊號。`,-1);
+      else if(lastRsi<=30)addFactor("RSI 14","偏弱",`RSI ${lastRsi.toFixed(1)}，進入超賣區；需等止跌確認。`,0);
+      else if(lastRsi>=55)addFactor("RSI 14","動能偏強",`RSI ${lastRsi.toFixed(1)}，多方動能略占優勢。`,1);
+      else if(lastRsi<=45)addFactor("RSI 14","動能偏弱",`RSI ${lastRsi.toFixed(1)}，空方動能略占優勢。`,-1);
+      else addFactor("RSI 14","中性",`RSI ${lastRsi.toFixed(1)}，位於中性區。`,0);
+    }
+    if(m&&prev){
+      if(prev.value<=prev.signal&&m.value>m.signal)addFactor("MACD","黃金交叉","MACD 線上穿訊號線，動能可能轉強。",2);
+      else if(prev.value>=prev.signal&&m.value<m.signal)addFactor("MACD","死亡交叉","MACD 線下穿訊號線，動能可能轉弱。",-2);
+      else if(m.value>m.signal)addFactor("MACD","偏多","MACD 線位於訊號線上方。",1);
+      else addFactor("MACD","偏空","MACD 線位於訊號線下方。",-1);
+    }
+    if(vw!==null&&vw!==undefined)addFactor("區間 VWAP",latest.close>vw?"偏多":"偏空",`收盤價 ${latest.close>vw?"高於":"低於"}近 20 根區間 VWAP（${vw.toFixed(2)}）。`,latest.close>vw?1:-1);
+    if(bb){
+      if(latest.close>bb.upper)addFactor("布林通道","突破上軌","價格高於上軌，可能強勢也可能短線過熱，避免追價。",0);
+      else if(latest.close<bb.lower)addFactor("布林通道","跌破下軌","價格低於下軌，可能弱勢延續，不直接視為抄底訊號。",-1);
+      else if(latest.close>bb.mid)addFactor("布林通道","中軌上方","價格位於中軌上方，結構略偏強。",1);
+      else addFactor("布林通道","中軌下方","價格位於中軌下方，結構略偏弱。",-1);
+    }
+    const label=score>=4?"偏多｜等待合適買點":score<=-4?"偏空｜宜保守或評估減碼":"觀望｜訊號尚未一致";
+    const tone=score>=4?"positive":score<=-4?"warning":"neutral";
+    const advice=score>=4?"五項指標整體偏多，但不代表立即追價。優先等待回測 EMA／VWAP 守穩，或帶量突破近期壓力，再評估分批布局。":
+      score<=-4?"多項指標偏弱，先避免攤平或追價。若持有部位，檢查原先停損／風險界線；等待價格重新站回關鍵均線、MACD 改善後再評估。":
+      "目前多空訊號未形成一致共識，較適合等待。觀察 EMA 排列是否明確、MACD 是否確認交叉，以及價格能否站穩 VWAP／布林中軌，再決定方向。";
+    return {score,label,tone,advice,factors,asOf:latest.date};
+  },[latest,allCloses.join(","),ema20All,ema50All,ema200All,macd,bollinger,vwapSeries]);
   const indicatorNotes=useMemo(()=>{
     if(!latest||!allData.length)return [];
     const notes:{name:string;state:string;detail:string;tone:string}[]=[];
@@ -317,6 +356,17 @@ export default function TechnicalAnalysis() {
         <details className="indicator-accordion"><summary><span className="indicator-accordion-code">BB</span><span className="indicator-accordion-title"><strong>布林通道</strong><small>20 期、上下 2 個標準差 · 波動區間</small></span><span className="indicator-live-state">{indicatorNotes.find(n=>n.name==="布林通道（20, 2）")?.state??"資料不足"}</span><span className="indicator-chevron">⌄</span></summary><div className="indicator-accordion-body"><div className="indicator-current-note"><b>目前註解</b><p>{indicatorNotes.find(n=>n.name==="布林通道（20, 2）")?.detail??"目前資料不足，無法計算布林通道。"}</p></div><h4>怎麼看</h4><ul><li><b>通道收窄：</b>波動度降低，可能進入整理；收窄本身不預告突破方向。</li><li><b>通道擴張：</b>波動度增加，留意是否伴隨趨勢行情。</li><li><b>沿上軌運行：</b>強勢行情可能貼著上軌走，不宜看到上軌就直接放空。</li><li><b>觸及下軌：</b>代表價格相對近期波動區間偏低，不等於必然反彈；觀察是否止跌及重新站回通道。</li><li><b>中軌：</b>常用作趨勢與強弱參考，可觀察價格能否站穩中軌。</li></ul><p className="indicator-caution">布林通道是波動區間工具，不是固定支撐壓力線。</p></div></details>
       </div>
       <div className="indicator-combination-guide"><h3>五大指標如何一起使用</h3><ol><li><b>先定方向：</b>用 EMA20／50／200 看主要趨勢，先判斷偏多、偏空或盤整。</li><li><b>再看動能：</b>用 MACD 看動能是否增強，RSI 看強弱與背離，避免逆勢只憑單一超買／超賣訊號進場。</li><li><b>確認成本與波動：</b>觀察價格相對 VWAP 的位置，以及布林通道是否收窄、擴張或沿軌運行。</li><li><b>等待價格確認：</b>觀察是否突破／跌破波段高低點、支撐壓力，並留意成交量是否配合。</li><li><b>先定風險：</b>進場前先設定失效位置與停損，計算部位大小；訊號互相矛盾時，寧可等待。</li></ol><p>這套流程是通用技術分析教學，不保證獲利，也不應把五個指標的訊號簡單計票當成買賣答案。</p></div></section>
+
+    <section className="analysis-section five-factor-section">
+      <div className="analysis-section-head"><div><span className="analysis-index">04 / FIVE-FACTOR VIEW</span><h2>五大指標綜合研判</h2></div><span className="analysis-section-note">RSI · EMA · MACD · VWAP · BB</span></div>
+      {fiveFactorAssessment&&<div className={`five-factor-report ${fiveFactorAssessment.tone}`}>
+        <div className="five-factor-verdict"><div><small>指標模型初步結論 · {fiveFactorAssessment.asOf}</small><strong>{fiveFactorAssessment.label}</strong></div><span className="five-factor-score">分數 {fiveFactorAssessment.score>0?"+":""}{fiveFactorAssessment.score} / 8</span></div>
+        <p className="five-factor-advice">{fiveFactorAssessment.advice}</p>
+        <h3>五項指標各自的判讀</h3>
+        <div className="five-factor-list">{fiveFactorAssessment.factors.map(f=><article key={f.name}><div><b>{f.name}</b><span>{f.signal}</span></div><p>{f.reason}</p></article>)}</div>
+        <small className="five-factor-disclaimer">這是依五項指標規則計算的初步研判，不是 OpenAI 即時生成的 AI 報告，也未納入新聞、法人籌碼及公司基本面。分數不是勝率；請搭配價格結構、成交量與停損計畫。</small>
+      </div>}
+    </section>
 
     <section className="analysis-section ai-analysis-section">
       <div className="analysis-section-head"><div><span className="analysis-index">04 / AI RESEARCH</span><h2>AI 智慧分析</h2></div><span className="analysis-section-note">OPENAI · 多面向投資研究</span></div>
