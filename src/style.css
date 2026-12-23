@@ -1618,3 +1618,68 @@ body { background:#E8EEEE; color:var(--terminal-ink); }
   .analysis-chart-section .analysis-subcharts .analysis-kd-values strong:last-child{font-size:12px !important}
   .analysis-chart-section .analysis-subcharts .analysis-subchart .rsi-value{font-size:17px !important}
 }
+
+/* KD and RSI join the same six-card summary grid as trend / support / resistance */
+.analysis-chart-section .analysis-level-summary{
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:10px !important;
+}
+.analysis-chart-section .analysis-level-summary>div{
+  box-sizing:border-box !important;
+  min-width:0 !important;
+  min-height:82px !important;
+  height:82px !important;
+  padding:12px 13px !important;
+  border:1px solid #E3EBE5 !important;
+  border-radius:14px !important;
+  background:linear-gradient(145deg,#FBFDFC,#F3F7F4) !important;
+  display:flex !important;
+  flex-direction:column !important;
+  justify-content:space-between !important;
+  gap:5px !important;
+}
+.analysis-chart-section .analysis-level-summary>div>span{
+  color:#899A90 !important;font-size:10px !important;line-height:1.2 !important;
+}
+.analysis-chart-section .analysis-level-summary>div>strong{
+  color:#315B48 !important;font-size:14px !important;line-height:1.2 !important;
+  font-weight:800 !important;margin:0 !important;overflow-wrap:anywhere !important;
+}
+.analysis-chart-section .analysis-level-summary .analysis-metric-kd>small,
+.analysis-chart-section .analysis-level-summary .analysis-metric-rsi>small{
+  color:#899A90 !important;font-size:9px !important;line-height:1 !important;
+  margin-top:-3px !important;
+}
+.analysis-chart-section .analysis-level-summary .analysis-kd-values{
+  display:flex !important;flex-direction:row !important;align-items:baseline !important;
+  justify-content:flex-start !important;gap:9px !important;margin:0 !important;padding:0 !important;
+  border:0 !important;background:none !important;min-height:0 !important;height:auto !important;
+}
+.analysis-chart-section .analysis-level-summary .analysis-kd-values i{
+  font-style:normal !important;font-size:13px !important;line-height:1.1 !important;
+  font-weight:800 !important;white-space:nowrap !important;
+}
+.analysis-chart-section .analysis-level-summary .analysis-kd-values i:first-child{color:#C69A3B !important}
+.analysis-chart-section .analysis-level-summary .analysis-kd-values i:last-child{color:#398DA6 !important}
+.analysis-chart-section .analysis-level-summary .analysis-metric-rsi .rsi-value{
+  font-size:17px !important;line-height:1.1 !important;
+}
+@media(max-width:600px){
+  .analysis-chart-section .analysis-level-summary{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:8px !important;margin:12px 0 8px !important;
+  }
+  .analysis-chart-section .analysis-level-summary>div{
+    min-height:72px !important;height:72px !important;padding:10px 11px !important;
+    border-radius:12px !important;
+  }
+  .analysis-chart-section .analysis-level-summary>div>span{font-size:9px !important}
+  .analysis-chart-section .analysis-level-summary>div>strong{font-size:12px !important}
+  .analysis-chart-section .analysis-level-summary .analysis-kd-values{gap:7px !important}
+  .analysis-chart-section .analysis-level-summary .analysis-kd-values i{font-size:11px !important}
+  .analysis-chart-section .analysis-level-summary .analysis-metric-kd>small,
+  .analysis-chart-section .analysis-level-summary .analysis-metric-rsi>small{font-size:8px !important}
+  .analysis-chart-section .analysis-level-summary .analysis-metric-rsi .rsi-value{font-size:15px !important}
+}
